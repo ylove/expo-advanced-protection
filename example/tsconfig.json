@@ -1,0 +1,11 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    // Type-check against the module's source in the parent folder (Metro uses the same module
+    // through autolinking, see app.json "experiments.autolinkingModuleResolution").
+    "paths": {
+      "@ylove/expo-advanced-protection": ["../src"]
+    }
+  }
+}
