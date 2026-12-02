@@ -119,6 +119,8 @@ describe('untrusted native data', () => {
     ['enabled with a non-ok reason', { ...ANDROID_37_ON, reason: 'missing_permission' }],
     ['a fractional apiLevel', { ...ANDROID_37_ON, apiLevel: 36.5 }],
     ['an apiLevel string', { ...ANDROID_37_ON, apiLevel: '37' }],
+    ['ok without an apiLevel', { ...ANDROID_37_ON, apiLevel: null }],
+    ['ok on Android 15 (API 35)', { ...ANDROID_37_ON, apiLevel: 35 }],
   ])('turns %s into service_unavailable with enabled: false', async (_label, raw) => {
     const api = loadApi('android', createFakeNative(raw).module);
     const status = api.getStatus();
@@ -126,6 +128,12 @@ describe('untrusted native data', () => {
     expect(status.supported).toBe(false);
     expect(status.reason).toBe('service_unavailable');
     expect((await api.getStatusAsync()).enabled).toBe(false);
+  });
+
+  it('passes through a well-formed service_unavailable from Android 16+', () => {
+    const raw = { ...SERVICE_UNAVAILABLE, apiLevel: 36 };
+    const api = loadApi('android', createFakeNative(raw).module);
+    expect(api.getStatus()).toEqual(raw);
   });
 
   it('keeps a valid apiLevel when the rest is contradictory', () => {
@@ -211,6 +219,65 @@ describe('addListener on Android', () => {
       [{ enabled: true, timestamp: 42_000 }],
       [{ enabled: true, timestamp: 42_000 }],
     ]);
+  });
+
+  it('ignores timestamps too large for a Date', () => {
+    jest.spyOn(Date, 'now').mockReturnValue(42_000);
+    const fake = createFakeNative(ANDROID_37_OFF);
+    const api = loadApi('android', fake.module);
+    const listener = jest.fn();
+    api.addListener(listener);
+    fake.emit({ enabled: true, timestamp: 1e300 });
+    fake.emit({ enabled: true, timestamp: 8.64e15 });
+    expect(listener.mock.calls).toEqual([
+      [{ enabled: true, timestamp: 42_000 }],
+      [{ enabled: true, timestamp: 8.64e15 }],
+    ]);
+  });
+
+  it('reads each event field once, so a changing value cannot slip past validation', () => {
+    const fake = createFakeNative(ANDROID_37_OFF);
+    const api = loadApi('android', fake.module);
+    const listener = jest.fn();
+    api.addListener(listener);
+    let reads = 0;
+    fake.emit({
+      get enabled() {
+        reads += 1;
+        return reads === 1 ? true : 'yes';
+      },
+      timestamp: 1,
+    });
+    expect(reads).toBe(1);
+    expect(listener).toHaveBeenCalledWith({ enabled: true, timestamp: 1 });
+    expect(typeof listener.mock.calls[0][0].enabled).toBe('boolean');
+  });
+
+  it('contains a payload that throws while being read, and logs it', () => {
+    const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const fake = createFakeNative(ANDROID_37_OFF);
+    const api = loadApi('android', fake.module);
+    const listener = jest.fn();
+    api.addListener(listener);
+    const hostile = {
+      get enabled(): boolean {
+        throw new Error('getter boom');
+      },
+    };
+    expect(() => fake.emit(hostile)).not.toThrow();
+    expect(listener).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not call a listener removed earlier in the same dispatch', () => {
+    const fake = createFakeNative(ANDROID_37_OFF);
+    const api = loadApi('android', fake.module);
+    const second = jest.fn();
+    // The fake, like Expo's emitter, copies its listener list before dispatching.
+    api.addListener(() => secondSubscription.remove());
+    const secondSubscription = api.addListener(second);
+    fake.emit({ enabled: true, timestamp: 1 });
+    expect(second).not.toHaveBeenCalled();
   });
 
   it('keeps calling other listeners when one throws, and logs the error', () => {
