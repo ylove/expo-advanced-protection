@@ -24,4 +24,4 @@ updates:
     groups:
       # One PR for every action, so steps that must share a version (CodeQL init/analyze/upload-sarif) move together.
       github-actions:
-        patterns: ["*"]
+        patterns: ['*']

@@ -1,0 +1,67 @@
+{
+  "name": "@ylove/expo-advanced-protection",
+  "version": "0.0.0",
+  "description": "Android Advanced Protection Mode for Expo and React Native: know when it's on, and react live when it changes.",
+  "main": "build/index.js",
+  "types": "build/index.d.ts",
+  "files": [
+    "build",
+    "!build/**/__tests__",
+    "src",
+    "!src/**/__tests__",
+    "expo-module.config.json"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "clean": "node -e \"for (const d of ['build','plugin/build']) require('fs').rmSync(d,{recursive:true,force:true})\"",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "test": "jest",
+    "prepack": "npm run clean && npm run build",
+    "test:consumer": "bash scripts/consumer-smoke.sh"
+  },
+  "keywords": [
+    "react-native",
+    "expo",
+    "expo-module",
+    "android",
+    "advanced-protection",
+    "security"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ylove/expo-advanced-protection.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ylove/expo-advanced-protection/issues"
+  },
+  "homepage": "https://github.com/ylove/expo-advanced-protection#readme",
+  "author": "Yitz Jordan (https://yitzjordan.dev)",
+  "license": "MIT",
+  "sideEffects": false,
+  "dependencies": {},
+  "peerDependencies": {
+    "expo": ">=58.0.0",
+    "react": "*",
+    "react-native": "*"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.26.0",
+    "@react-native/jest-preset": "0.88.1",
+    "@testing-library/react-native": "^14.1.1",
+    "@types/jest": "^30.0.0",
+    "@types/react": "~19.3.0",
+    "babel-preset-expo": "~58.0.22",
+    "eslint": "~9.39.4",
+    "eslint-config-universe": "^16.1.2",
+    "expo": "^58.0.21",
+    "jest": "^30.0.0",
+    "jest-expo": "~58.0.13",
+    "prettier": "^3.0.0",
+    "react": "19.3.0",
+    "react-native": "0.88.1",
+    "test-renderer": "^1.3.2",
+    "typescript": "~6.0.3"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    // CommonJS output. Apps' Jest setups (jest-expo) only transform packages in node_modules whose
+    // names start with expo, react-native and similar, so an ESM build would fail to load in their
+    // tests. Metro and webpack read CommonJS as is.
+    "module": "node16",
+    "moduleResolution": "node16",
+    "noEmit": false,
+    "outDir": "build",
+    "rootDir": "src",
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+    "types": []
+  },
+  "include": ["src"],
+  "exclude": ["src/**/__tests__"]
+}

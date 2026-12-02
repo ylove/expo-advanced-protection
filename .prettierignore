@@ -1,0 +1,9 @@
+build/
+plugin/build/
+coverage/
+node_modules/
+example/android/
+example/ios/
+package-lock.json
+example/package-lock.json
+*.md
