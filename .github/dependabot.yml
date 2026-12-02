@@ -1,0 +1,27 @@
+version: 2
+updates:
+  # Dev tooling only: the package has no runtime dependencies (expo, react and react-native are peers).
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    # Wait a week before adopting a brand-new release. Hijacked package versions are usually
+    # caught and pulled within days, so a cooldown keeps them from landing here automatically.
+    cooldown:
+      default-days: 7
+    labels: [dependencies]
+    groups:
+      dev-tooling:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    labels: [dependencies]
+    groups:
+      # One PR for every action, so steps that must share a version (CodeQL init/analyze/upload-sarif) move together.
+      github-actions:
+        patterns: ["*"]

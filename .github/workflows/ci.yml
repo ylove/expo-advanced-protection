@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# One run per branch or PR; a newer push to the same PR cancels the older run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read # read the code; nothing in CI writes to the repo
+
+jobs:
+  # Fails if the repo contains things a public repo never should: absolute home-directory paths,
+  # email addresses, leftover merge-conflict markers, or invisible/bidirectional Unicode characters
+  # (the "Trojan Source" trick). The brackets and escapes stop these patterns matching this file.
+  hygiene:
+    name: hygiene
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: No absolute user paths
+        run: "! git grep -nIE '/U[s]ers/[A-Za-z]|/h[o]me/[a-z][a-z0-9_-]+/|C:\\\\U[s]ers\\\\' -- . ':!LICENSE'"
+
+      - name: No email addresses
+        run: "! git grep -nIE '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[a-z]{2,}' -- . ':!LICENSE' ':!package-lock.json' ':!example/package-lock.json' | grep -vE 'noreply@|@users\\.noreply\\.github\\.com|example\\.(com|org)|git@github\\.com'"
+
+      - name: No merge conflict markers
+        run: "! git grep -nE '^(<{7}|>{7}) ' -- ."
+
+      - name: No invisible or bidirectional Unicode
+        run: "! git grep -nIP '[\\x{200B}-\\x{200F}\\x{202A}-\\x{202E}\\x{2060}-\\x{2064}\\x{2066}-\\x{2069}\\x{FEFF}]' -- ."
+
+  # The one check name branch protection watches. Runs even when a job above failed or was
+  # skipped, and fails unless every job it needs succeeded. New jobs are added to `needs`.
+  ci-green:
+    name: CI green
+    if: always()
+    needs: [hygiene]
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Every CI job must have succeeded
+        env:
+          NEEDS_RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          for r in $NEEDS_RESULTS; do
+            test "$r" = "success" || { echo "A CI job finished with result: $r"; exit 1; }
+          done

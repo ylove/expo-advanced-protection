@@ -1,0 +1,8 @@
+name: expo-advanced-protection CodeQL config
+queries:
+  - uses: security-extended
+
+# Compiled output is generated from src/ and plugin/src/, which are scanned directly.
+paths-ignore:
+  - build
+  - plugin/build
