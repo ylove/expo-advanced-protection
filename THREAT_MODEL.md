@@ -4,7 +4,7 @@ This module reports whether Android Advanced Protection Mode (AAPM) is on, and t
 
 ## What the signal means
 
-AAPM is a setting the **device owner** turns on (or, on managed devices, an organization's policy turns on). When it's on, Android locks down risky features for that device: it blocks sideloading, disables 2G, keeps forensic logs, and more. Google asks apps that serve at-risk users to apply their own extra protections when it's on.
+AAPM is a setting the **device owner** turns on (or, on managed devices, an organization's policy turns on). When it's on, Android locks down risky features for that device: it blocks sideloading, disables 2G, and more. Google asks apps that serve at-risk users to apply their own extra protections when it's on.
 
 So the signal says: *"this person has asked for maximum protection."* It's a **user preference**, delivered by the operating system.
 
@@ -32,7 +32,7 @@ So the signal says: *"this person has asked for maximum protection."* It's a **u
 Trust boundaries:
 1. **Android system service → this module.** Trusted as far as the OS is trusted (see "not attestation" above). Its calls can throw `SecurityException`; the module catches it and reports `missing_permission`.
 2. **Native module → JavaScript.** The JS layer validates the shape of every status object and event before handing it to your code, so a malformed value becomes a clean fallback, not a crash.
-3. **Config plugin → `AndroidManifest.xml`.** Runs on the developer's machine during `expo prebuild`. It adds `android.permission.QUERY_ADVANCED_PROTECTION_MODE` (a permission that only allows *reading* the AAPM state) and nothing else.
+3. **Config plugin → `AndroidManifest.xml`.** Runs on the developer's machine during `expo prebuild`. It adds `android.permission.QUERY_ADVANCED_PROTECTION_MODE` and nothing else. That is a `normal` permission (granted at install, no prompt; `dumpsys package android` on Android 16 shows `prot=normal`) that only allows *reading* the AAPM state.
 
 ## What the module does to stay safe
 
@@ -44,6 +44,6 @@ Trust boundaries:
 
 ## Known limitations
 
-- **Android 17's temporary pause.** Google says users can pause Advanced Protection for three hours and that it turns back on by itself. Google's documentation doesn't yet say what `isAdvancedProtectionEnabled()` returns during the pause, or whether the change callback fires. We expect `false` and a callback; until that has been checked on a real Android 17 device, treat it as unverified. Re-checking with `refresh()` when the app comes to the foreground (the hook does this for you) covers the case where no callback arrives.
+- **Android 17's temporary pause.** Google says users can pause Advanced Protection for three hours and that it turns back on by itself. Google's documentation doesn't yet say what `isAdvancedProtectionEnabled()` returns during the pause, or whether the change callback fires, and the Android 17 SDK (API 37) adds no separate API for it. We expect `false` and a callback; until that has been checked on a real Android 17 device, treat it as unverified. Re-checking with `refresh()` when the app comes to the foreground (the hook does this for you) covers the case where no callback arrives.
 - **Process death.** Android removes registered callbacks when the app process dies. The hook re-reads the state when it mounts and when the app returns to the foreground.
 - **Individual "expert features"** (USB protection, Wi-Fi protection, intrusion logging) are not exposed separately: Android's public API only reports whether AAPM as a whole is on.
