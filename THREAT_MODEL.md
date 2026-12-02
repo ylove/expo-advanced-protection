@@ -16,7 +16,7 @@ So the signal says: *"this person has asked for maximum protection."* It's a **u
 
 ## Design rules that follow from this
 
-- **Fail toward "off", and say why.** Every path that can't read the real state returns `enabled: false` with a `reason` (`unsupported_platform`, `unsupported_os_version`, `missing_permission`, `service_unavailable`, `native_module_unavailable`). Because apps only *add* protection when `enabled` is true, failing toward false never weakens an app's baseline. It only means the extra protections don't switch on.
+- **Fail toward "off", and say why.** Every path that can't read the real state returns `enabled: false` with a `reason` (`unsupported_platform`, `unsupported_os_version`, `missing_permission`, `service_unavailable`, `native_module_unavailable`). Because apps only *add* protection when `enabled` is true, failing toward false never weakens an app's baseline. It only means the extra protections don't switch on. One exception, in the hook only: once Android has answered, a later re-read that fails keeps Android's answer instead of falling to "off", so a single failed read can't switch an app's extra protections off while the callback is still delivering real changes.
 - **No spoofing, no simulation.** The library has no API to fake or override the state. The example app's "UI preview" toggle lives only in the example and is labeled as such.
 - **No private APIs.** On iOS, Apple's Lockdown Mode has no public API for third-party apps to query, so the module reports `unsupported_platform` rather than guessing.
 

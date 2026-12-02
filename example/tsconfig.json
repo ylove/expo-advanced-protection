@@ -2,8 +2,8 @@
   "extends": "expo/tsconfig.base",
   "compilerOptions": {
     "strict": true,
-    // Type-check against the module's source in the parent folder (Metro uses the same module
-    // through autolinking, see app.json "experiments.autolinkingModuleResolution").
+    // The module's source in the parent folder. Metro follows this mapping too (Expo's tsconfig
+    // paths support), so type-checking and the running app use the same code.
     "paths": {
       "@ylove/expo-advanced-protection": ["../src"]
     }

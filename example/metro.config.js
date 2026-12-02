@@ -4,9 +4,11 @@ const path = require('path');
 
 const config = getDefaultConfig(__dirname);
 
-// Let Metro read the module's files in the parent folder. `experiments.autolinkingModuleResolution`
-// in app.json then resolves the module, and react-native, expo and other packages that the module
-// also installs in ../node_modules, to the copies that autolinking uses for this app.
+// Let Metro read files in the parent folder. Metro finds the module itself through the tsconfig.json
+// "paths" entry, so the example runs the module's TypeScript source in ../src (the published build is
+// tested separately, from the npm pack tarball: npm run test:consumer).
+// `experiments.autolinkingModuleResolution` in app.json makes react, react-native and expo resolve
+// to this app's copies, never to the ones the module installs in ../node_modules.
 config.watchFolders = [path.resolve(__dirname, '..')];
 
 module.exports = config;

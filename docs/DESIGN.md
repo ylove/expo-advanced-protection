@@ -82,21 +82,31 @@ Android calls the callback once right after it's registered, with the current st
 
 Every status object and event from native code goes through a validator. Anything that isn't the expected shape becomes the `service_unavailable` fallback (for status) or is dropped (for events). If the native call throws, the result is the same fallback. Your code always gets a well-formed object.
 
-### 6. iOS and web are decided in JavaScript
+The validator reads each field once and checks the copy, so a value can't pass the check and then change. `reason: "ok"` is only accepted with an API level of 36 or higher, since Android can't have answered on an older version. An event payload that throws while it's read is caught and logged like a throwing listener, and a listener that was removed during an event isn't called again.
+
+### 6. A failed re-read doesn't overwrite Android's answer
+
+The hook re-reads the status on `refresh()` and when the app returns to the foreground. If that read fails (`service_unavailable`) after Android has already answered (`ok`), the hook keeps Android's answer and doesn't record a change. Turning a known "on" into "off" because one read failed would silently drop an app's extra protections, which is the failure the threat model ranks worst, while the registered callback keeps delivering every real change. `getStatus()` itself still reports the failure as it happened.
+
+### 7. iOS and web are decided in JavaScript
 
 On iOS and web the answer is always "unsupported", so the TypeScript layer returns `unsupported_platform` directly, even if the native module isn't in the build (such as Expo Go on iOS). Only Android reports `native_module_unavailable`, and only Android shows the one-time development warning that tells you to make a development build. Your app code never needs `Platform.OS`.
 
-### 7. compileSdk follows the app, with a floor of 36
+### 8. compileSdk follows the app, with a floor of 36
 
 Like every Expo module, the Android library compiles with the app's `compileSdkVersion`. If that's below 36, the Gradle build fails straight away with a message that says how to fix it. The example app and the README use 37 (Android 17). The module only uses API 36 classes, so forcing 37 on apps would add friction without adding anything.
 
-### 8. Peer dependency on `expo`, no runtime dependencies
+### 9. Peer dependency on `expo`, no runtime dependencies
 
-The TypeScript imports come from `expo` and `expo/config-plugins`, as in the current `create-expo-module` template. That avoids importing `expo-modules-core` directly, which package managers with strict layouts (pnpm) may not make available. There are no runtime dependencies at all.
+The TypeScript imports come from `expo` and `expo/config-plugins`, as in the current `create-expo-module` template. That avoids importing `expo-modules-core` directly, which package managers with strict layouts (pnpm) may not make available. There are no runtime dependencies at all. The peer range starts at SDK 58, the version CI builds and tests against.
+
+### 10. The JavaScript build is CommonJS
+
+Apps' Jest setups (the `jest-expo` preset) only transform packages in `node_modules` whose names start with `expo`, `react-native` and similar. An ESM build of a package named `@ylove/...` fails to load in those tests ("Must use import to load ES Module") unless every app adds a `transformIgnorePatterns` entry. A CommonJS build loads as is, and Metro and webpack read it without changes. CI installs the `npm pack` tarball into a stand-in app and loads it from Jest (`npm run test:consumer`).
 
 ## Spec deviations
 
-The original build spec asked for `expo.modules.advancedprotection` / `ExpoAdvancedProtection` names (see decision 1), a helper that holds `AdvancedProtectionManager` directly (decision 2), a default `compileSdk` of 37 inside the library (decision 7), a peer dependency on `expo-modules-core` (decision 8), and an MIT license (kept). Each change is explained above.
+The original build spec asked for `expo.modules.advancedprotection` / `ExpoAdvancedProtection` names (see decision 1), a helper that holds `AdvancedProtectionManager` directly (decision 2), a default `compileSdk` of 37 inside the library (decision 8), a peer dependency on `expo-modules-core` (decision 9), and an MIT license (kept). Each change is explained above.
 
 ## What it doesn't do
 
@@ -106,7 +116,8 @@ The original build spec asked for `expo.modules.advancedprotection` / `ExpoAdvan
 
 ## Testing
 
-- **TypeScript:** Jest tests for every row in the table above, the hook's live updates (including on → off → on, as with a pause), `refresh()`, foreground re-checks and cleanup.
+- **TypeScript:** Jest tests for every row in the table above, malformed and hostile native data, the hook's live updates (including on → off → on, as with a pause), `refresh()`, foreground re-checks, failed re-reads and cleanup.
+- **Packaging:** `npm run test:consumer` loads the packed tarball from an app-style Jest setup.
 - **Config plugin:** Jest tests that the permission is added once, stays single when the plugin runs twice, and is skipped when asked.
 - **Android:** JVM unit tests for the helper with a fake `ProtectionService`. CI also builds the example app (so the Kotlin compiles against the real Expo and Android SDKs) and checks the generated manifest.
 - **iOS:** CI builds the example app for the simulator.

@@ -91,12 +91,17 @@ export function addListener(listener: AdvancedProtectionListener): AdvancedProte
   const { module } = androidModuleOrFallback();
   if (!module) return noopSubscription();
 
+  // Declared before subscribing: a native side that emits during addListener must see it.
+  let removed = false;
   let nativeSubscription: { remove(): void };
   try {
     nativeSubscription = module.addListener('onChange', (raw: unknown) => {
-      const event = normalizeEvent(raw);
-      if (!event) return;
+      // Expo's emitter copies its listener list before dispatching, so a listener removed by an
+      // earlier listener in the same dispatch would still be called once. remove() means stop.
+      if (removed) return;
       try {
+        const event = normalizeEvent(raw);
+        if (!event) return;
         listener(event);
       } catch (error) {
         console.error(`${LOG_PREFIX} An Advanced Protection listener threw:`, error);
@@ -106,7 +111,6 @@ export function addListener(listener: AdvancedProtectionListener): AdvancedProte
     return noopSubscription();
   }
 
-  let removed = false;
   return {
     remove() {
       if (removed) return;
