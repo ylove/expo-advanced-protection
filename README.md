@@ -4,7 +4,7 @@
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/ylove/expo-advanced-protection/badge)](https://scorecard.dev/viewer/?uri=github.com/ylove/expo-advanced-protection)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Know whether the user turned on **Android Advanced Protection Mode**, and react **live** when it's switched on, paused or turned back on, from any Expo or React Native app, with no crashes and no `Platform.OS` checks.
+Know whether the user turned on **Android Advanced Protection Mode**, and react **live** when it's switched on or off, from any Expo or React Native app, with no crashes and no `Platform.OS` checks. (Android 17's temporary pause is expected to look like "off", but that isn't verified yet: see [what's verified](#why-live-callbacks-matter-on-android-17).)
 
 ```tsx
 const { enabled } = useAdvancedProtection();
@@ -20,11 +20,11 @@ Android 16 added **Advanced Protection Mode** (AAPM): one switch that puts a pho
 
 Google asks apps that hold sensitive data to **add their own protections while it's on**: stricter sign-in, no screenshots of sensitive screens, fewer risky features. This module tells your app when that's the case.
 
-On Android 17, Google added a way to **pause Advanced Protection for three hours**, after which it turns itself back on. Checking once at startup isn't enough any more: `useAdvancedProtection()` follows changes live.
+On Android 17, Google added a way to **pause Advanced Protection for three hours**, after which it turns itself back on ([Google's help page](https://support.google.com/android/answer/16339980), [BleepingComputer](https://www.bleepingcomputer.com/news/google/google-upgrades-android-security-and-scam-protection-features/)). Checking once at startup isn't enough any more: `useAdvancedProtection()` follows changes live.
 
 ## Install
 
-> Requires a **development build** (`npx expo run:android`, or EAS Build). Expo Go doesn't include this module's native code; there it reports `reason: "native_module_unavailable"`.
+> Requires a **development build** (`npx expo run:android`, or EAS Build). Expo Go doesn't include this module's native code; there it reports `reason: "native_module_unavailable"` on Android (and `unsupported_platform` on iOS, like every iOS build).
 
 Once it's on npm:
 
@@ -32,26 +32,27 @@ Once it's on npm:
 npx expo install @ylove/expo-advanced-protection
 ```
 
-Until then, install the release candidate's tarball from the [pre-release](https://github.com/ylove/expo-advanced-protection/releases):
+Until then, install the release candidate's tarball from the [pre-release](https://github.com/ylove/expo-advanced-protection/releases), after checking it against the SHA-256 in the release notes:
 
 ```sh
-npm install https://github.com/ylove/expo-advanced-protection/releases/download/v0.1.0-rc.1/ylove-expo-advanced-protection-0.1.0-rc.1.tgz
+curl -fLO https://github.com/ylove/expo-advanced-protection/releases/download/v0.1.0-rc.1/ylove-expo-advanced-protection-0.1.0-rc.1.tgz
+shasum -a 256 ylove-expo-advanced-protection-0.1.0-rc.1.tgz   # must match the release notes
+npm install ./ylove-expo-advanced-protection-0.1.0-rc.1.tgz
 ```
 
-Then add the config plugin and make sure the app compiles against Android 16 or later (37, Android 17, is recommended) in `app.json`:
+Then add the config plugin in `app.json` (`npx expo install` may already have added it; keep a single entry):
 
 ```json
 {
   "expo": {
-    "plugins": [
-      "@ylove/expo-advanced-protection",
-      ["expo-build-properties", { "android": { "compileSdkVersion": 37 } }]
-    ]
+    "plugins": ["@ylove/expo-advanced-protection"]
   }
 }
 ```
 
-The plugin adds one line to your Android manifest, `<uses-permission android:name="android.permission.QUERY_ADVANCED_PROTECTION_MODE" />`, which Android requires before an app may read the state. It's a normal permission: granted at install, with no prompt. To manage the manifest yourself, use `["@ylove/expo-advanced-protection", { "injectPermission": false }]`.
+The plugin adds one line to your Android manifest, `<uses-permission android:name="android.permission.QUERY_ADVANCED_PROTECTION_MODE" />`, which Android requires before an app may read the state. It's a normal permission: granted at install, with no prompt. To manage the manifest yourself, use `["@ylove/expo-advanced-protection", { "injectPermission": false }]`. The plugin only ever adds the permission, so after changing that option run `npx expo prebuild --clean`.
+
+The app must compile against Android 16 (API 36) or later. Expo SDK 58 already compiles against API 37, so most apps need nothing else. If your app sets a lower `compileSdkVersion` (for example through `expo-build-properties`), raise it to 36 or more; below 36, the Android build stops with a message saying so.
 
 Rebuild the app (`npx expo prebuild` / `npx expo run:android`) after adding the plugin.
 
@@ -59,6 +60,7 @@ Rebuild the app (`npx expo prebuild` / `npx expo run:android`) after adding the 
 
 ```tsx
 import { useAdvancedProtection } from '@ylove/expo-advanced-protection';
+import { Text } from 'react-native';
 
 export function SecurityBanner() {
   const { enabled } = useAdvancedProtection();
@@ -66,19 +68,21 @@ export function SecurityBanner() {
 }
 ```
 
-That's it. The hook reads the state on the first render (no loading phase), updates when Android reports a change, re-checks when the app returns to the foreground, and cleans up on unmount.
+That's it. The hook reads the state on the first render (no loading phase), updates when Android reports a change, re-checks when the app returns to the foreground, and cleans up on unmount. Once Android has answered, a re-check that fails keeps Android's answer rather than dropping to "off".
 
 ## A real hardening recipe
 
-Switch protections **on** while Advanced Protection is on. This example blocks screenshots and screen recording of a sensitive screen ([`expo-screen-capture`](https://docs.expo.dev/versions/latest/sdk/screen-capture/) sets Android's `FLAG_SECURE`) and refuses the weakest sign-in method:
+Switch protections **on** while Advanced Protection is on. This example blocks screenshots and screen recording of the whole app while a sensitive screen is mounted ([`expo-screen-capture`](https://docs.expo.dev/versions/latest/sdk/screen-capture/) sets Android's `FLAG_SECURE`) and refuses the weakest sign-in method:
 
 ```tsx
 import { useAdvancedProtection } from '@ylove/expo-advanced-protection';
 import { usePreventScreenCapture } from 'expo-screen-capture';
 
 // Hooks can't be called conditionally, so the screen-capture block lives in its own component.
+// It has its own key: with the default key, unmounting it would also lift any screen-capture
+// block your app sets elsewhere with usePreventScreenCapture().
 function BlockScreenCapture() {
-  usePreventScreenCapture();
+  usePreventScreenCapture('advanced-protection');
   return null;
 }
 
@@ -122,19 +126,19 @@ import {
 | `getStatusAsync()` | `Promise<AdvancedProtectionStatus>` | The same, queried off the JavaScript thread. Never rejects. |
 | `isSupported()` | `boolean` | `getStatus().supported` |
 | `isEnabled()` | `boolean` | `getStatus().enabled` |
-| `addListener(listener)` | `{ remove(): void }` | Calls `listener({ enabled, timestamp })` on every change. Android also calls it once with the current state when the first listener subscribes. A no-op subscription where there's nothing to listen to. |
+| `addListener(listener)` | `{ remove(): void }` | Calls `listener({ enabled, timestamp })` on every change. Android also calls it once with the current state when the first listener subscribes. A no-op subscription where there's nothing to listen to. Throws a `TypeError` if `listener` isn't a function (the only export that can throw). An error thrown inside `listener` is logged and doesn't stop other listeners. |
 
 ```ts
 interface AdvancedProtectionStatus {
   supported: boolean;         // Android 16+ with the Advanced Protection service
   enabled: boolean;           // Android reports it on (false whenever it can't be read)
-  permissionGranted: boolean; // QUERY_ADVANCED_PROTECTION_MODE is declared
-  apiLevel: number | null;    // Android API level; null on iOS and web
+  permissionGranted: boolean; // the permission is declared and granted (always false below Android 16, on iOS and web)
+  apiLevel: number | null;    // Android API level; null on iOS, web and Expo Go
   reason: AdvancedProtectionReason;
 }
 
 interface AdvancedProtectionHookState extends AdvancedProtectionStatus {
-  lastChangedAt: number | null; // ms since epoch of the last real change while mounted
+  lastChangedAt: number | null; // ms since epoch when `enabled` last changed while mounted; null until then
   refresh: () => void;          // re-read now
 }
 ```
@@ -158,19 +162,19 @@ interface AdvancedProtectionHookState extends AdvancedProtectionStatus {
 | **Web** | `supported: false`, `reason: "unsupported_platform"`. |
 | **Expo Go** | `reason: "native_module_unavailable"` on Android (with a one-time development warning), `unsupported_platform` on iOS. |
 
-Built and tested with **Expo SDK 58** (React Native 0.88). The peer dependency allows SDK 57, which has the same Expo Modules APIs, but CI only tests 58.
+Built and tested with **Expo SDK 58** (React Native 0.88), the only SDK CI tests. The peer dependency is `expo >= 58`; newer SDKs are expected to work but haven't been tested.
 
 ## Why live callbacks matter on Android 17
 
-From December 2026, Android 17 lets users **pause** Advanced Protection for three hours; it then turns back on automatically. An app that checks once at startup gets this wrong both ways. Started before a pause, it stays hardened through the pause (harmless). Started during a pause, it never notices protection coming back (not harmless).
+From December 2026, Android 17 lets users **pause** Advanced Protection for three hours; it then turns back on automatically. If Android reports the pause as "off" (expected; see below), an app that checks once at startup gets this wrong both ways. Started before a pause, it stays hardened through the pause (harmless). Started during a pause, it never notices protection coming back (not harmless).
 
 `useAdvancedProtection()` and `addListener()` follow Android's change callback, and the hook also re-checks whenever the app returns to the foreground.
 
 **What's verified and what isn't:**
 
 - **Verified** on an Android 16 (API 36) emulator: turning Advanced Protection on and off delivers `onChange` events live, and the status follows. A build without the permission reports `missing_permission` and receives no events.
-- **Expected, not yet verified on a device:** what Android 17 reports **during the pause**. Google hasn't documented it. The most likely behaviour is that `isAdvancedProtectionEnabled()` returns `false` and the callback fires, as with turning it off; Android 17's SDK adds no separate "paused" API. If the callback didn't fire, the foreground re-check would still pick up the change. Results from real Android 17 devices are very welcome in an issue.
-- **Not exposed:** the individual Android 17 "expert features" (USB protection, Wi-Fi protection, intrusion logging). Android's public API (API 36 and 37) only reports whether Advanced Protection as a whole is on.
+- **Expected, not yet verified on a device:** what Android 17 reports **during the pause**. Google hasn't documented it. The most likely behaviour is that `isAdvancedProtectionEnabled()` returns `false` and the callback fires, as with turning it off; Android 17's SDK adds no separate "paused" API. If the callback didn't fire, the hook's foreground re-check would still catch the pause when the user comes back from Settings. It would not catch the automatic re-enable three hours later if your app is open at that moment: nothing would notice until the app next returns to the foreground or you call `refresh()`. `addListener()` on its own does no re-check. Results from real Android 17 devices are very welcome in an issue.
+- **Not exposed:** the individual features Android 17 groups as opt-in "expert features" (USB protection, Wi-Fi protection, intrusion logging). Android's public API (API 36 and 37) only reports whether Advanced Protection as a whole is on.
 
 ## Bare React Native (without Expo's prebuild)
 
@@ -180,15 +184,16 @@ From December 2026, Android 17 lets users **pause** Advanced Protection for thre
    ```xml
    <uses-permission android:name="android.permission.QUERY_ADVANCED_PROTECTION_MODE" />
    ```
-4. Compile with Android 16 or later: in `android/build.gradle`, `compileSdkVersion = 36` or higher (37 recommended). Below 36 the build fails early with a message saying exactly that.
+4. Compile with Android 16 or later: in `android/build.gradle`, `compileSdkVersion = 36` or higher. Below 36 the build fails early with a message saying exactly that.
+5. iOS: run `npx pod-install`. The iOS module only reports `unsupported_platform`, but autolinking still adds its pod.
 
 ## Testing on Android 16 / 17
 
 From a clone of this repo:
 
 ```sh
-npm ci && npm run build
-cd example && npm ci
+npm ci --ignore-scripts && npm run build
+cd example && npm ci --ignore-scripts
 npx expo prebuild --clean
 npx expo run:android      # with an Android 16 (API 36) or 17 (API 37) emulator or device connected
 ```
@@ -200,26 +205,34 @@ npx expo run:android      # with an Android 16 (API 36) or 17 (API 37) emulator 
    - **Device:** Settings → Security & privacy → Advanced Protection. The exact location varies by device.
 
    The pill should switch to `ON` and the event log should show the change, without restarting the app. `adb logcat -s ReactNativeJS` shows each event too.
-4. **On Android 17:** pause Advanced Protection from Settings and watch the app switch to `OFF / PAUSED`. (Please report what you see: see the section above.)
-5. On an Android 15 (API 35) or older emulator, the app should show `Supported: no` and `Reason: unsupported_os_version`.
+4. **On Android 17:** pause Advanced Protection from Settings, return to the app, and note whether the pill switches to `OFF / PAUSED` and whether the event log shows an event. Then leave the app open until the pause ends, and note whether it switches back to `ON` by itself. Please report what you see in an issue (see the section above).
+5. On an Android 15 (API 35) or older emulator, the app should show an `UNAVAILABLE` pill, `Supported: no` and `Reason: unsupported_os_version`.
 
 The example's **[UI Preview Only]** switch changes only the demo screen, for previewing the hardened UI on devices without Advanced Protection. The library itself has no way to fake the state.
 
 ## Development
 
 ```sh
-npm ci
-npm run lint        # ESLint + Prettier
-npm run typecheck   # module and config plugin
+npm ci --ignore-scripts
+npm run lint            # ESLint + Prettier
+npm run typecheck       # module and config plugin
 npm run build
-npm test            # Jest: API, hook, config plugin
+npm test                # Jest: API, hook, config plugin
+npm run test:consumer   # loads the npm pack tarball the way an app's Jest and Expo's plugin resolver do
 ```
 
-The Android unit tests and the native builds run through the example app; see `.github/workflows/ci.yml` and [CONTRIBUTING.md](CONTRIBUTING.md). How it's built and why: [docs/DESIGN.md](docs/DESIGN.md).
+Android unit tests (need the Android SDK and JDK 17+):
+
+```sh
+cd example && npm ci --ignore-scripts && npx expo prebuild --platform android --no-install
+cd android && ./gradlew :ylove-expo-advanced-protection:testDebugUnitTest
+```
+
+The native builds CI runs are in `.github/workflows/ci.yml`; see also [CONTRIBUTING.md](CONTRIBUTING.md). How it's built and why: [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Security
 
-Report vulnerabilities privately: see [SECURITY.md](SECURITY.md). What the signal can and can't be trusted for: [THREAT_MODEL.md](THREAT_MODEL.md). The package has no runtime dependencies, makes no network calls, collects nothing, and only reads one system value.
+Report vulnerabilities privately: see [SECURITY.md](SECURITY.md). What the signal can and can't be trusted for: [THREAT_MODEL.md](THREAT_MODEL.md). The package has no runtime dependencies, makes no network calls, collects nothing, and only reads the Advanced Protection state (plus the Android version and its own permission) and listens for changes.
 
 ## License
 
