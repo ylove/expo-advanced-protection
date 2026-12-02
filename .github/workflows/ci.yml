@@ -35,7 +35,10 @@ jobs:
       - run: npm ci --ignore-scripts
 
       # Registry signatures and provenance attestations of every installed package must verify.
-      - run: npm audit signatures
+      # Only on Node 24 (npm 11): npm 10 on Node 22 sometimes can't find the registry's newer
+      # attestation key and fails with EMISSINGSIGNATUREKEY even though the package is fine.
+      - if: matrix.node == 24
+        run: npm audit signatures
 
       # The published package has no runtime dependencies; this fails if one ever appears with a
       # known vulnerability. (Dev tooling advisories are handled through Dependabot.)
