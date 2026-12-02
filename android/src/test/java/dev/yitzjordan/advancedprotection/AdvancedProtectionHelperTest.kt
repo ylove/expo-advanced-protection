@@ -5,43 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-
-/** A stand-in for Android's AdvancedProtectionManager that tests can steer. */
-private class FakeProtectionService : ProtectionService {
-  var enabled = false
-  var throwOnQuery: Exception? = null
-  var throwOnRegister: Exception? = null
-  var throwOnUnregister: Exception? = null
-  /** Like Android: call the listener with the current state as soon as it's registered. */
-  var echoOnRegister = true
-
-  val listeners = mutableListOf<ProtectionListener>()
-  var registerCalls = 0
-  var unregisterCalls = 0
-
-  override fun isEnabled(): Boolean {
-    throwOnQuery?.let { throw it }
-    return enabled
-  }
-
-  override fun register(listener: ProtectionListener): Registration {
-    registerCalls++
-    throwOnRegister?.let { throw it }
-    listeners += listener
-    if (echoOnRegister) listener.onChanged(enabled)
-    return Registration {
-      unregisterCalls++
-      throwOnUnregister?.let { throw it }
-      listeners -= listener
-    }
-  }
-
-  /** Simulates Android delivering a change to every registered callback. */
-  fun change(newValue: Boolean) {
-    enabled = newValue
-    listeners.toList().forEach { it.onChanged(newValue) }
-  }
-}
+import kotlin.concurrent.thread
 
 class AdvancedProtectionHelperTest {
   private lateinit var service: FakeProtectionService
@@ -264,5 +228,69 @@ class AdvancedProtectionHelperTest {
   fun `no service means no registration`() {
     serviceAvailable = false
     assertFalse(helper().startObserving { events += it })
+  }
+
+  // --- review follow-ups ---
+
+  @Test
+  fun `starting twice keeps the first listener`() {
+    val helper = helper()
+    val second = mutableListOf<Boolean>()
+    helper.startObserving { events += it }
+    assertTrue(helper.startObserving { second += it })
+    service.change(true)
+    assertEquals(listOf(false, true), events)
+    assertTrue(second.isEmpty())
+  }
+
+  @Test
+  fun `a listener that throws never reaches the thread delivering the callback`() {
+    val helper = helper()
+    helper.startObserving { throw IllegalArgumentException("module is gone") }
+    service.change(true) // would throw here if the exception escaped
+    assertTrue(helper.isObserving())
+  }
+
+  @Test
+  fun `a callback from another thread during register is delivered without waiting for the lock`() {
+    // Android delivers on the main thread while register() (on the module queue) may still be in
+    // its binder call. The callback must not block on the lock startObserving holds.
+    service.echoOnRegister = false
+    var delivered = false
+    service.duringRegister = { listener ->
+      val mainThread = thread { listener.onChanged(true) }
+      mainThread.join(2_000)
+      delivered = !mainThread.isAlive
+    }
+    val helper = helper()
+    assertTrue(helper.startObserving { events += it })
+    assertTrue("callback blocked on the helper's lock", delivered)
+    assertEquals(listOf(true), events)
+  }
+
+  @Test
+  fun `stop during register leaves nothing registered`() {
+    val helper = helper()
+    service.duringRegister = { helper.stopObserving() }
+    assertFalse(helper.startObserving { events += it })
+    assertFalse(helper.isObserving())
+    assertTrue(service.listeners.isEmpty())
+  }
+
+  @Test
+  fun `a failed service lookup is tried again`() {
+    var lookups = 0
+    val helper = AdvancedProtectionHelper(
+      apiLevel = 37,
+      serviceProvider = {
+        lookups++
+        if (lookups == 1) throw IllegalStateException("transient") else service
+      },
+      hasPermission = { true },
+    )
+    assertEquals("service_unavailable", helper.queryStatus().reason)
+    assertEquals("ok", helper.queryStatus().reason)
+    helper.queryStatus()
+    assertEquals(2, lookups) // found once, then reused
   }
 }
