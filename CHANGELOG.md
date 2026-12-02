@@ -13,11 +13,12 @@ First release candidate, for security testing before the first npm release. Not 
 - Android module: every Android 16 (API 36) class isolated in one adapter that older Android never loads; the system callback is held only while JavaScript listens.
 - iOS module that reports `unsupported_platform` (Lockdown Mode has no public API).
 - Config plugin that adds `android.permission.QUERY_ADVANCED_PROTECTION_MODE` during `expo prebuild` (`injectPermission: false` to opt out).
-- Example app and CI that builds it for Android (API 37) and the iOS simulator.
+- Example app and CI that builds it for Android (API 37, release APK with the JavaScript bundled) and the iOS simulator.
+- The JavaScript build is CommonJS, so apps' Jest setups load it without extra configuration; CI checks this from the `npm pack` tarball, along with the config plugin through Expo's own resolver.
 
 ### Known limitations
 
-- What Android 17 reports during its 3-hour pause is expected, not yet verified on a device.
+- What Android 17 reports during its 3-hour pause hasn't been verified on a device yet (expected: `enabled: false` and an `onChange` event).
 - Android's individual "expert features" (USB, Wi-Fi, intrusion logging) aren't exposed: Android's public API only reports whether Advanced Protection as a whole is on.
 
 [0.1.0-rc.1]: https://github.com/ylove/expo-advanced-protection/releases/tag/v0.1.0-rc.1
