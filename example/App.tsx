@@ -71,8 +71,10 @@ export default function App() {
     console.log(`[AdvancedProtection] status ${JSON.stringify(status)}`);
   }, [protection]);
 
+  // "Unavailable" whenever Android didn't give a real answer (old Android, iOS, missing permission,
+  // no native module): showing "off" there would claim something the app doesn't know.
   const pill =
-    !protection.supported && !isPreview
+    protection.reason !== 'ok' && !isPreview
       ? { label: 'ADVANCED PROTECTION: UNAVAILABLE', color: COLORS.unavailable, text: COLORS.text }
       : shownEnabled
         ? { label: 'ADVANCED PROTECTION: ON', color: COLORS.on, text: COLORS.onText }
@@ -148,9 +150,9 @@ export default function App() {
         <View style={styles.card}>
           {log.length === 0 ? (
             <Text style={styles.hint}>
-              {protection.supported
+              {protection.reason === 'ok'
                 ? 'Waiting for Android to report a change…'
-                : 'No events on this device: Advanced Protection needs Android 16 or later.'}
+                : `No events: Android can't be asked here (reason: ${protection.reason}).`}
             </Text>
           ) : (
             log.map((entry) => (
