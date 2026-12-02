@@ -57,6 +57,11 @@ describe('withAdvancedProtection', () => {
       'android.permission.INTERNET',
       QUERY_ADVANCED_PROTECTION_MODE,
     ]);
+    // The exact element: a name and nothing else (no tools:node, no maxSdkVersion).
+    expect(manifest.manifest['uses-permission']).toEqual([
+      { $: { 'android:name': 'android.permission.INTERNET' } },
+      { $: { 'android:name': QUERY_ADVANCED_PROTECTION_MODE } },
+    ]);
   });
 
   it('adds it exactly once when the mod runs twice', async () => {
@@ -106,10 +111,38 @@ describe('withAdvancedProtection', () => {
     ['a string', 'false'],
     ['an array', [false]],
     ['a non-boolean injectPermission', { injectPermission: 'no' }],
+    ['a misspelled option', { injectPermissions: false }],
+    ['a differently capitalized option', { InjectPermission: false }],
   ])('rejects %s as options with a clear error', (_label, options) => {
     expect(() => withAdvancedProtection(baseConfig(), options as never)).toThrow(
       /@ylove\/expo-advanced-protection/
     );
+  });
+
+  it('names the unknown option in the error', () => {
+    expect(() =>
+      withAdvancedProtection(baseConfig(), { injectPermissions: false } as never)
+    ).toThrow(/Unknown plugin option "injectPermissions"/);
+  });
+
+  it('rejects a second listing with different options instead of ignoring it', () => {
+    // For example: `npx expo install` added a bare entry, and a configured one was added below it.
+    const first = withAdvancedProtection(baseConfig());
+    expect(() => withAdvancedProtection(first, { injectPermission: false })).toThrow(
+      /listed more than once/
+    );
+  });
+
+  it('validates a second listing even though it would not run', () => {
+    const first = withAdvancedProtection(baseConfig());
+    expect(() => withAdvancedProtection(first, { injectPermission: 'nope' } as never)).toThrow(
+      /must be true or false/
+    );
+  });
+
+  it('accepts a second listing with the same options', () => {
+    const first = withAdvancedProtection(baseConfig(), { injectPermission: true });
+    expect(() => withAdvancedProtection(first)).not.toThrow();
   });
 });
 
