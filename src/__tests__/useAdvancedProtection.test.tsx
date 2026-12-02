@@ -1,4 +1,5 @@
 import { act, renderHook } from '@testing-library/react-native';
+import { StrictMode } from 'react';
 import { AppState, Platform } from 'react-native';
 import type { AppStateStatus } from 'react-native';
 
@@ -173,4 +174,37 @@ it('does not re-render when a re-check finds nothing new', async () => {
   await act(() => result.current?.refresh());
   await act(() => appStateHandler?.('active'));
   expect(result.current).toBe(before);
+});
+
+it("keeps Android's last answer when a re-check fails, and records no change", async () => {
+  fake.setStatus(ANDROID_37_ON);
+  const { result } = await renderHook(() => useAdvancedProtection());
+  const before = result.current;
+
+  fake.module.getStatus.mockImplementation(() => {
+    throw new Error('binder died');
+  });
+  await act(() => result.current.refresh());
+  await act(() => appStateHandler?.('active'));
+  expect(result.current).toBe(before);
+  expect(status(result)).toEqual({ ...ANDROID_37_ON, lastChangedAt: null });
+
+  // Real changes still arrive through the callback while reads are failing.
+  await act(() => {
+    fake.emit({ enabled: false, timestamp: 9_000 });
+  });
+  expect(status(result)).toEqual({ ...ANDROID_37_OFF, lastChangedAt: 9_000 });
+});
+
+it('reads the native status outside the state updater (StrictMode runs updaters twice)', async () => {
+  fake.setStatus(ANDROID_37_NO_PERMISSION);
+  const { result } = await renderHook(() => useAdvancedProtection(), { wrapper: StrictMode });
+  const callsBefore = fake.module.getStatus.mock.calls.length;
+  await act(() => {
+    fake.setStatus(ANDROID_37_ON);
+    fake.emit({ enabled: true, timestamp: 3_000 });
+  });
+  // One read per event, even though StrictMode runs the state updater twice.
+  expect(fake.module.getStatus.mock.calls.length).toBe(callsBefore + 1);
+  expect(result.current.enabled).toBe(true);
 });

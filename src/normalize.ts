@@ -21,6 +21,12 @@ function isApiLevel(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value > 0 && value < 10_000;
 }
 
+/** Advanced Protection arrived in Android 16. A real answer from Android can't come from older versions. */
+const FIRST_API_LEVEL = 36;
+
+/** The largest millisecond value a JavaScript `Date` can hold. */
+const MAX_DATE_MS = 8.64e15;
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
@@ -58,8 +64,8 @@ export function normalizeStatus(raw: unknown): AdvancedProtectionStatus {
   }
 
   const isOk = reason === 'ok';
-  // "ok" means Android answered, which needs the service and the permission.
-  if (isOk && !(supported && permissionGranted))
+  // "ok" means Android answered, which needs the service, the permission and Android 16 or later.
+  if (isOk && !(supported && permissionGranted && level !== null && level >= FIRST_API_LEVEL))
     return fallbackStatus('service_unavailable', level);
   // "enabled" can only be true when Android answered.
   if (enabled && !isOk) return fallbackStatus('service_unavailable', level);
@@ -69,12 +75,18 @@ export function normalizeStatus(raw: unknown): AdvancedProtectionStatus {
 
 /** Validates a native `onChange` payload. Returns null for anything malformed (the event is dropped). */
 export function normalizeEvent(raw: unknown): AdvancedProtectionChangeEvent | null {
-  if (!isRecord(raw) || typeof raw.enabled !== 'boolean') return null;
-  const { timestamp } = raw;
+  if (!isRecord(raw)) return null;
+  // Read each field exactly once, then validate and return the copies: a value that changes between
+  // reads (a getter or Proxy) can't pass the check with one value and be returned with another.
+  const { enabled, timestamp } = raw;
+  if (typeof enabled !== 'boolean') return null;
   return {
-    enabled: raw.enabled,
+    enabled,
     timestamp:
-      typeof timestamp === 'number' && Number.isFinite(timestamp) && timestamp > 0
+      typeof timestamp === 'number' &&
+      Number.isFinite(timestamp) &&
+      timestamp > 0 &&
+      timestamp <= MAX_DATE_MS
         ? timestamp
         : Date.now(),
   };
