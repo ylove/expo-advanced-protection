@@ -5,13 +5,16 @@ import {
 } from '@ylove/expo-advanced-protection';
 import * as ScreenCapture from 'expo-screen-capture';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 const SCREEN_CAPTURE_KEY = 'advanced-protection-demo';
 const MAX_LOG_ENTRIES = 50;
 
 type LogEntry = AdvancedProtectionChangeEvent & { id: number };
+
+/** What the screen-capture lock really is, as reported by expo-screen-capture. */
+type LockState = 'off' | 'pending' | 'locked' | 'failed';
 
 const COLORS = {
   background: '#0B0F14',
@@ -25,6 +28,7 @@ const COLORS = {
   offText: '#1A1203',
   unavailable: '#64748B',
   preview: '#A78BFA',
+  previewText: '#14092E',
 };
 
 function formatTime(timestamp: number | null): string {
@@ -42,26 +46,40 @@ export default function App() {
   const isPreview = previewEnabled !== null;
   const shownEnabled = previewEnabled ?? protection.enabled;
 
-  // Off by default: with FLAG_SECURE on, screen recordings and screenshots of this app go black.
+  // Off by default: while it's locked, screen recordings and screenshots of this app go black.
   const [enforceCaptureLock, setEnforceCaptureLock] = useState(false);
-  const captureLocked = enforceCaptureLock && shownEnabled;
+  const wantCaptureLock = enforceCaptureLock && shownEnabled;
 
+  // The row shows what expo-screen-capture reports, not what was asked for: a security control
+  // that says "locked" when locking failed would be worse than none.
+  const [lockState, setLockState] = useState<LockState>('off');
   useEffect(() => {
-    if (!captureLocked) return;
-    ScreenCapture.preventScreenCaptureAsync(SCREEN_CAPTURE_KEY).catch(() => {});
+    if (!wantCaptureLock) {
+      setLockState('off');
+      return;
+    }
+    let active = true;
+    setLockState('pending');
+    ScreenCapture.preventScreenCaptureAsync(SCREEN_CAPTURE_KEY).then(
+      () => active && setLockState('locked'),
+      () => active && setLockState('failed')
+    );
     return () => {
+      active = false;
       ScreenCapture.allowScreenCaptureAsync(SCREEN_CAPTURE_KEY).catch(() => {});
     };
-  }, [captureLocked]);
+  }, [wantCaptureLock]);
 
   // Every onChange event exactly as delivered, including the one Android sends with the current
-  // state when the first listener subscribes.
+  // state when the first listener subscribes. The id counter is a ref so that Fast Refresh, which
+  // re-runs effects but keeps state, can't reuse ids.
   const [log, setLog] = useState<LogEntry[]>([]);
+  const nextId = useRef(0);
   useEffect(() => {
-    let nextId = 0;
     const subscription = addListener((event) => {
       console.log(`[AdvancedProtection] onChange enabled=${event.enabled} at ${event.timestamp}`);
-      setLog((entries) => [{ ...event, id: nextId++ }, ...entries].slice(0, MAX_LOG_ENTRIES));
+      const id = nextId.current++;
+      setLog((entries) => [{ ...event, id }, ...entries].slice(0, MAX_LOG_ENTRIES));
     });
     return () => subscription.remove();
   }, []);
@@ -73,12 +91,26 @@ export default function App() {
 
   // "Unavailable" whenever Android didn't give a real answer (old Android, iOS, missing permission,
   // no native module): showing "off" there would claim something the app doesn't know.
-  const pill =
-    protection.reason !== 'ok' && !isPreview
+  // A simulated state is labelled and coloured as such on the pill itself, so no screenshot or
+  // video frame of it can pass for a real result.
+  const pill = isPreview
+    ? {
+        label: `SIMULATED: ADVANCED PROTECTION ${shownEnabled ? 'ON' : 'OFF'}`,
+        color: COLORS.preview,
+        text: COLORS.previewText,
+      }
+    : protection.reason !== 'ok'
       ? { label: 'ADVANCED PROTECTION: UNAVAILABLE', color: COLORS.unavailable, text: COLORS.text }
-      : shownEnabled
+      : protection.enabled
         ? { label: 'ADVANCED PROTECTION: ON', color: COLORS.on, text: COLORS.onText }
         : { label: 'ADVANCED PROTECTION: OFF / PAUSED', color: COLORS.off, text: COLORS.offText };
+
+  const captureRow: Record<LockState, string> = {
+    off: shownEnabled ? 'Would lock (enforcement is off below)' : 'Allowed',
+    pending: 'Locking…',
+    locked: 'LOCKED (expo-screen-capture)',
+    failed: 'Lock FAILED: screen capture is still allowed',
+  };
 
   return (
     <View style={styles.screen}>
@@ -88,7 +120,10 @@ export default function App() {
 
         <View style={styles.card}>
           <View style={[styles.pill, { backgroundColor: pill.color }]}>
-            <Text style={[styles.pillText, { color: pill.text }]} accessibilityRole="header">
+            <Text
+              style={[styles.pillText, { color: pill.text }]}
+              accessibilityRole="header"
+              accessibilityLabel={isPreview ? `${pill.label}. Not a real result.` : pill.label}>
               {pill.label}
             </Text>
           </View>
@@ -100,7 +135,10 @@ export default function App() {
           <Row label="Supported" value={protection.supported ? 'yes' : 'no'} />
           <Row label="Permission granted" value={protection.permissionGranted ? 'yes' : 'no'} />
           <Row label="Reason" value={protection.reason} />
-          <Row label="Real state" value={protection.enabled ? 'on' : 'off'} />
+          <Row
+            label="Real state"
+            value={protection.reason === 'ok' ? (protection.enabled ? 'on' : 'off') : 'unknown'}
+          />
           <Row label="Last change" value={formatTime(protection.lastChangedAt)} />
           <Pressable
             style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}
@@ -114,14 +152,8 @@ export default function App() {
         <View style={styles.card}>
           <Row
             label="Sensitive screen capture"
-            value={
-              captureLocked
-                ? 'LOCKED (FLAG_SECURE via expo-screen-capture)'
-                : shownEnabled
-                  ? 'Would lock (enforcement is off below)'
-                  : 'Allowed'
-            }
-            highlight={captureLocked}
+            value={captureRow[lockState]}
+            highlight={lockState === 'locked'}
           />
           <Row
             label="Auth policy"
