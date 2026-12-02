@@ -1,0 +1,15 @@
+name: Feature or platform change
+description: A new Android capability to expose, or a change in how Android behaves
+labels: [enhancement]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What should the module do?
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Android documentation or announcement
+      description: A link to the API reference or Google's announcement, if there is one.

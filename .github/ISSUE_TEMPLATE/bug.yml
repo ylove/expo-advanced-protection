@@ -1,0 +1,27 @@
+name: Bug
+description: Something doesn't work as documented
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+      description: Include the status object you got (`getStatus()`), if relevant.
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Package version, Expo SDK or React Native version.
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and Android version
+      description: For example "Pixel 9, Android 17 (API 37)" or "API 36 emulator".
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
