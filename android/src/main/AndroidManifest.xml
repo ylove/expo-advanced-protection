@@ -1,0 +1,12 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!--
+    Reading the Advanced Protection state needs this permission in the APP's manifest:
+
+      <uses-permission android:name="android.permission.QUERY_ADVANCED_PROTECTION_MODE" />
+
+    Expo apps get it from this package's config plugin during `expo prebuild`. Bare React Native
+    apps add the line above to android/app/src/main/AndroidManifest.xml. It is deliberately not
+    declared here, so that apps which opt out of the plugin (injectPermission: false) really don't
+    get it through manifest merging. Without it the module reports reason "missing_permission".
+  -->
+</manifest>
