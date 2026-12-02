@@ -34,3 +34,15 @@ updates:
     cooldown:
       default-days: 7
     labels: [dependencies]
+
+  # The example app (not published): keeps its Expo SDK packages current.
+  - package-ecosystem: npm
+    directory: /example
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    labels: [dependencies]
+    groups:
+      example:
+        update-types: [minor, patch]
