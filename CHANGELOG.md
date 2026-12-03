@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
-## [0.1.0-rc.2] - 2026-12-02
+## [0.1.0-rc.2] - 2026-12-03
 
 Second release candidate, with the fixes from a security test of `0.1.0-rc.1`. Not published to npm.
 
