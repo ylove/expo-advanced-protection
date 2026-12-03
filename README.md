@@ -10,7 +10,7 @@ Know whether the user turned on **Android Advanced Protection Mode**, and react 
 const { enabled } = useAdvancedProtection();
 ```
 
-> **Status: release candidate (`0.1.0-rc.1`), not on npm yet.** It's being security-tested before the first npm release. Until then, install the tarball from the [GitHub pre-release](https://github.com/ylove/expo-advanced-protection/releases) (see [Install](#install)).
+> **Status: release candidate (`0.1.0-rc.2`), not on npm yet.** It carries the fixes from a security test of the first release candidate (see the [changelog](CHANGELOG.md)), ahead of the first npm release. Until then, install the tarball from the [GitHub pre-release](https://github.com/ylove/expo-advanced-protection/releases) (see [Install](#install)).
 >
 > **Community package, not an official Expo module.** It is not affiliated with or endorsed by Expo or Google. If Expo ships an official module for Advanced Protection, this package will be deprecated in its favour, with a migration note here and on npm. Its scoped name and its own native names (`YloveAdvancedProtection`) let both be installed side by side while you migrate.
 
@@ -35,9 +35,9 @@ npx expo install @ylove/expo-advanced-protection
 Until then, install the release candidate's tarball from the [pre-release](https://github.com/ylove/expo-advanced-protection/releases), after checking it against the SHA-256 in the release notes:
 
 ```sh
-curl -fLO https://github.com/ylove/expo-advanced-protection/releases/download/v0.1.0-rc.1/ylove-expo-advanced-protection-0.1.0-rc.1.tgz
-shasum -a 256 ylove-expo-advanced-protection-0.1.0-rc.1.tgz   # must match the release notes
-npm install ./ylove-expo-advanced-protection-0.1.0-rc.1.tgz
+curl -fLO https://github.com/ylove/expo-advanced-protection/releases/download/v0.1.0-rc.2/ylove-expo-advanced-protection-0.1.0-rc.2.tgz
+shasum -a 256 ylove-expo-advanced-protection-0.1.0-rc.2.tgz   # must match the release notes
+npm install ./ylove-expo-advanced-protection-0.1.0-rc.2.tgz
 ```
 
 Then add the config plugin in `app.json` (`npx expo install` may already have added it; keep a single entry):
@@ -191,7 +191,7 @@ From December 2026, Android 17 lets users **pause** Advanced Protection for thre
 - **Verified in CI on every change**, on Android 16 (API 36) and Android 17 (API 37) emulators, with the example's minified release build: the app reports `ok`. Switching Advanced Protection on and off with `adb shell cmd advanced_protection` delivers exactly one `onChange` event per switch, live, and the status ends up right. A re-check while it's on (the app goes to the background and returns) keeps it on.
 - **Verified in CI on every change**, on Android 7 (API 24) and Android 15 (API 35) emulators, with the same build: the app starts, survives going to the background and back, and reports `unsupported_os_version`, with no events and nothing logged by the module. API 25 to 34 (Android 7.1 to 14) aren't run.
 - **Verified by hand** on an Android 16 emulator: a build without the permission reports `missing_permission` and receives no events.
-- **Expected, not yet verified on a device:** what Android 17 reports **during the pause**. Google hasn't documented it. The most likely behaviour is that `isAdvancedProtectionEnabled()` returns `false` and the callback fires, as with turning it off; Android 17's SDK adds no separate "paused" API. If the callback didn't fire, the hook's foreground re-check would still catch the pause when the user comes back from Settings. It would not catch the automatic re-enable three hours later if your app is open at that moment: nothing would notice until the app next returns to the foreground or you call `refresh()`. `addListener()` on its own does no re-check. Results from real Android 17 devices are very welcome in an issue.
+- **Expected, not yet verified on a device:** what Android 17 reports **during the pause**. Google hasn't documented it, and the Android 17 emulator's shell has no pause command, so CI can't check it. The most likely behaviour is that `isAdvancedProtectionEnabled()` returns `false` and the callback fires, as with turning it off; Android 17's SDK adds no separate "paused" API. If the callback didn't fire, the hook's foreground re-check would still catch the pause when the user comes back from Settings. It would not catch the automatic re-enable three hours later if your app is open at that moment: nothing would notice until the app next returns to the foreground or you call `refresh()`. `addListener()` on its own does no re-check. Results from real Android 17 devices are very welcome in an issue.
 - **Not exposed:** the individual features Android 17 groups as opt-in "expert features" (USB protection, Wi-Fi protection, intrusion logging). Android's public API (API 36 and 37) only reports whether Advanced Protection as a whole is on.
 
 ## Bare React Native (without Expo's prebuild)
