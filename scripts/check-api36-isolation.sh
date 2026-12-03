@@ -2,6 +2,12 @@
 # Checks a built (and usually R8-minified) APK: only PlatformProtectionService, its nested classes
 # and R8's API outlines may reference Android 16's android.security.advancedprotection classes.
 #
+# R8 may also add an empty copy (an "API stub") of a framework interface that a program class
+# implements, such as AdvancedProtectionManager$Callback, so that class still verifies on older
+# Android. A stub has no code, and Android 16+ always loads the framework's own class first (class
+# loading asks the boot class path before the app). So a class *in* the framework package is
+# accepted only if it contains no code.
+#
 # Any other class that does would load those references on Android 7 to 15. The module's design
 # keeps them in one class that older Android never loads; this checks that the build kept it so.
 #
@@ -27,7 +33,8 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 unzip -q "$apk" 'classes*.dex' -d "$work"
 
-# Every class (by its name in the APK) with any reference to the API 36 package.
+# Every class (by its name in the APK) with any reference to the API 36 package, and whether that
+# class contains any code (a method with instructions): "name<TAB>1" or "name<TAB>0".
 : > "$work/referencing"
 found_dex=0
 for dex in "$work"/classes*.dex; do
@@ -36,7 +43,9 @@ for dex in "$work"/classes*.dex; do
   "$dexdump" -d "$dex" > "$work/dump.txt"
   LC_ALL=C awk '
     /^  Class descriptor  : / { cls = $4; gsub(/\x27/, "", cls) }
-    /Landroid\/security\/advancedprotection\// { if (cls != "") print cls }
+    /Landroid\/security\/advancedprotection\// { if (cls != "") refs[cls] = 1 }
+    /^      insns size    : / { if (cls != "" && $4 + 0 > 0) code[cls] = 1 }
+    END { for (c in refs) print c "\t" ((c in code) ? 1 : 0) }
   ' "$work/dump.txt" >> "$work/referencing"
 done
 if [ "$found_dex" -eq 0 ]; then
@@ -53,8 +62,9 @@ LC_ALL=C awk -v mapping="$mapping" '
     next
   }
   {
-    name = $0; sub(/^L/, "", name); sub(/;$/, "", name); gsub(/\//, ".", name)
-    print name "\t" ((name in original) ? original[name] : name)
+    split($0, field, "\t")
+    name = field[1]; sub(/^L/, "", name); sub(/;$/, "", name); gsub(/\//, ".", name)
+    print name "\t" ((name in original) ? original[name] : name) "\t" field[2]
   }
 ' "$mapping" "$work/referencing" > "$work/resolved"
 
@@ -67,8 +77,11 @@ fi
 adapter='dev.yitzjordan.advancedprotection.PlatformProtectionService'
 LC_ALL=C awk -F '\t' -v adapter="$adapter" '
   {
-    ok = ($2 == adapter || index($2, adapter "$") == 1 || index($2, "$$ExternalSyntheticApiModelOutline") > 0)
-    printf "%s  %s (in the APK: %s)\n", (ok ? "ok  " : "FAIL"), $2, $1
+    stub = (index($2, "android.security.advancedprotection.") == 1)
+    ok = ($2 == adapter || index($2, adapter "$") == 1 || index($2, "$$ExternalSyntheticApiModelOutline") > 0 \
+      || (stub && $3 == 0))
+    note = (stub ? (($3 == 0) ? " [R8 API stub, no code]" : " [framework class WITH CODE]") : "")
+    printf "%s  %s (in the APK: %s)%s\n", (ok ? "ok  " : "FAIL"), $2, $1, note
     if (!ok) bad++
   }
   END {
@@ -77,6 +90,6 @@ LC_ALL=C awk -F '\t' -v adapter="$adapter" '
       print "They load on Android 7 to 15. Check android/consumer-rules.pro and that the app applies it."
       exit 1
     }
-    print "\nOnly PlatformProtectionService (and R8 outlines of it) reference android.security.advancedprotection."
+    print "\nOnly PlatformProtectionService (with R8 outlines of it, and code-less API stubs) reference android.security.advancedprotection."
   }
 ' "$work/resolved"
