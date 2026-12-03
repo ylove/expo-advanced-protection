@@ -1,0 +1,34 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'dev.yitzjordan.advancedprotection'
+version = '0.1.0'
+
+android {
+  namespace "dev.yitzjordan.advancedprotection"
+  defaultConfig {
+    versionCode 1
+    versionName "0.1.0"
+  }
+}
+
+dependencies {
+  testImplementation 'junit:junit:4.13.2'
+}
+
+// Advanced Protection's classes only exist in the Android 16 (API 36) SDK and later. The Expo Gradle
+// plugin sets compileSdk from the app (rootProject.ext.compileSdkVersion); fail early, with a fix,
+// rather than with a "cannot find symbol AdvancedProtectionManager" error deep in the Kotlin build.
+afterEvaluate {
+  def minimumCompileSdk = 36
+  def compileSdk = android.compileSdk
+  if (compileSdk != null && compileSdk < minimumCompileSdk) {
+    throw new GradleException(
+      "[expo-advanced-protection] Requires Android compileSdkVersion >= ${minimumCompileSdk} (Android 16/17), " +
+      "but this app compiles with ${compileSdk}. Set compileSdkVersion: 37 via expo-build-properties " +
+      "or android/build.gradle."
+    )
+  }
+}

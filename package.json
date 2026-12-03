@@ -9,7 +9,10 @@
     "!build/**/__tests__",
     "src",
     "!src/**/__tests__",
-    "expo-module.config.json"
+    "expo-module.config.json",
+    "android/build.gradle",
+    "android/src/main",
+    "ios"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",

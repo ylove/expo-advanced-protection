@@ -1,0 +1,43 @@
+package dev.yitzjordan.advancedprotection
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.security.advancedprotection.AdvancedProtectionManager
+import androidx.annotation.RequiresApi
+import java.util.concurrent.Executor
+
+/**
+ * The ONLY class in this module that references `android.security.advancedprotection`.
+ *
+ * Those classes don't exist before Android 16 (API 36). Keeping every reference here, and only
+ * creating this class after a `Build.VERSION.SDK_INT >= 36` check, means Android 7 to 15 never load
+ * or verify it, so they can't fail with NoClassDefFoundError or VerifyError.
+ *
+ * Lint's MissingPermission check is suppressed because it can't see how the permission is handled:
+ * the APP declares android.permission.QUERY_ADVANCED_PROTECTION_MODE (via the config plugin, or by
+ * hand), [AdvancedProtectionHelper] checks it before every call, and still treats a
+ * SecurityException from any of these methods as "missing_permission".
+ */
+@SuppressLint("MissingPermission")
+@RequiresApi(36)
+internal class PlatformProtectionService private constructor(
+  private val manager: AdvancedProtectionManager,
+  private val executor: Executor,
+) : ProtectionService {
+
+  override fun isEnabled(): Boolean = manager.isAdvancedProtectionEnabled
+
+  override fun register(listener: ProtectionListener): Registration {
+    val callback = AdvancedProtectionManager.Callback { enabled -> listener.onChanged(enabled) }
+    manager.registerAdvancedProtectionCallback(executor, callback)
+    return Registration { manager.unregisterAdvancedProtectionCallback(callback) }
+  }
+
+  companion object {
+    /** Returns null if the device has no Advanced Protection service. */
+    fun create(context: Context): PlatformProtectionService? {
+      val manager = context.getSystemService(AdvancedProtectionManager::class.java) ?: return null
+      return PlatformProtectionService(manager, context.mainExecutor)
+    }
+  }
+}
