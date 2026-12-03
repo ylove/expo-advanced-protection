@@ -100,6 +100,16 @@ describe('Android without the native module (Expo Go)', () => {
     expect(String(warn.mock.calls[0]?.[0])).toContain('npx expo run:android');
   });
 
+  it('never throws or rejects, even when console.warn throws', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {
+      throw new Error('console.warn is forbidden in this test setup');
+    });
+    const api = loadApi('android', null);
+    expect(api.getStatus()).toEqual(NATIVE_MODULE_UNAVAILABLE);
+    await expect(api.getStatusAsync()).resolves.toEqual(NATIVE_MODULE_UNAVAILABLE);
+    expect(api.isEnabled()).toBe(false);
+  });
+
   it('returns a subscription that does nothing', () => {
     jest.spyOn(console, 'warn').mockImplementation(() => {});
     const api = loadApi('android', null);
@@ -292,6 +302,21 @@ describe('addListener on Android', () => {
     fake.emit({ enabled: true, timestamp: 1 });
     expect(second).toHaveBeenCalledWith({ enabled: true, timestamp: 1 });
     expect(error).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps calling other listeners when console.error throws while logging a listener error', () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {
+      throw new Error('console.error is forbidden in this test setup');
+    });
+    const fake = createFakeNative(ANDROID_37_OFF);
+    const api = loadApi('android', fake.module);
+    const second = jest.fn();
+    api.addListener(() => {
+      throw new Error('listener bug');
+    });
+    api.addListener(second);
+    expect(() => fake.emit({ enabled: true, timestamp: 1 })).not.toThrow();
+    expect(second).toHaveBeenCalledWith({ enabled: true, timestamp: 1 });
   });
 
   it('returns a no-op subscription if the native addListener throws', () => {

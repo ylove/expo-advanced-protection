@@ -10,12 +10,25 @@ import { fallbackStatus, normalizeEvent, normalizeStatus } from './normalize';
 
 const LOG_PREFIX = '[@ylove/expo-advanced-protection]';
 
+/**
+ * Logging must never break this package's promises ("never throws", "never rejects"). Some test
+ * setups and loggers throw from console methods on purpose; that error is dropped here.
+ */
+function log(level: 'warn' | 'error', ...args: unknown[]): void {
+  try {
+    console[level](...args);
+  } catch {
+    // Dropped: see above.
+  }
+}
+
 let warnedMissingModule = false;
 
 function warnMissingModuleOnce(): void {
   if (warnedMissingModule || typeof __DEV__ === 'undefined' || !__DEV__) return;
   warnedMissingModule = true;
-  console.warn(
+  log(
+    'warn',
     `${LOG_PREFIX} The native module isn't in this build (Expo Go doesn't include it), so Advanced ` +
       `Protection is reported as "native_module_unavailable". Make a development build to test it: ` +
       `npx expo run:android`
@@ -104,7 +117,7 @@ export function addListener(listener: AdvancedProtectionListener): AdvancedProte
         if (!event) return;
         listener(event);
       } catch (error) {
-        console.error(`${LOG_PREFIX} An Advanced Protection listener threw:`, error);
+        log('error', `${LOG_PREFIX} An Advanced Protection listener threw:`, error);
       }
     });
   } catch {
