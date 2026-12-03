@@ -157,7 +157,7 @@ interface AdvancedProtectionHookState extends AdvancedProtectionStatus {
 | Platform | Result |
 |---|---|
 | **Android 16 / 17 (API 36+)** | Full support: current state plus live changes. |
-| **Android 7 to 15 (API 24 to 35)** | `supported: false`, `reason: "unsupported_os_version"`. The Android 16 classes are never loaded, so there's no crash. |
+| **Android 7 to 15 (API 24 to 35)** | `supported: false`, `reason: "unsupported_os_version"`. The module never creates its Android 16 classes there, and CI checks that release builds keep every Android 16 reference inside them. |
 | **iOS** | `supported: false`, `reason: "unsupported_platform"`. Apple's Lockdown Mode has **no public API** that apps can query, so this module doesn't guess or use private APIs. |
 | **Web** | `supported: false`, `reason: "unsupported_platform"`. |
 | **Expo Go** | `reason: "native_module_unavailable"` on Android (with a one-time development warning), `unsupported_platform` on iOS. |
@@ -173,6 +173,7 @@ From December 2026, Android 17 lets users **pause** Advanced Protection for thre
 **What's verified and what isn't:**
 
 - **Verified** on an Android 16 (API 36) emulator: turning Advanced Protection on and off delivers `onChange` events live, and the status follows. A build without the permission reports `missing_permission` and receives no events.
+- **Verified** on an Android 15 (API 35) emulator: a release build of the example launches and reports `unsupported_os_version`. Android 7 to 14 haven't been run yet.
 - **Expected, not yet verified on a device:** what Android 17 reports **during the pause**. Google hasn't documented it. The most likely behaviour is that `isAdvancedProtectionEnabled()` returns `false` and the callback fires, as with turning it off; Android 17's SDK adds no separate "paused" API. If the callback didn't fire, the hook's foreground re-check would still catch the pause when the user comes back from Settings. It would not catch the automatic re-enable three hours later if your app is open at that moment: nothing would notice until the app next returns to the foreground or you call `refresh()`. `addListener()` on its own does no re-check. Results from real Android 17 devices are very welcome in an issue.
 - **Not exposed:** the individual features Android 17 groups as opt-in "expert features" (USB protection, Wi-Fi protection, intrusion logging). Android's public API (API 36 and 37) only reports whether Advanced Protection as a whole is on.
 
@@ -208,7 +209,7 @@ npx expo run:android      # with an Android 16 (API 36) or 17 (API 37) emulator 
 4. **On Android 17:** pause Advanced Protection from Settings, return to the app, and note whether the pill switches to `OFF / PAUSED` and whether the event log shows an event. Then leave the app open until the pause ends, and note whether it switches back to `ON` by itself. Please report what you see in an issue (see the section above).
 5. On an Android 15 (API 35) or older emulator, the app should show an `UNAVAILABLE` pill, `Supported: no` and `Reason: unsupported_os_version`.
 
-The example's **[UI Preview Only]** switch changes only the demo screen, for previewing the hardened UI on devices without Advanced Protection. The library itself has no way to fake the state.
+The example's **[UI Preview Only]** switch changes only the demo screen, for previewing the hardened UI on devices without Advanced Protection. The library itself has no API to fake the state.
 
 ## Development
 

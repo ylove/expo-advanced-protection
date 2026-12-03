@@ -29,7 +29,7 @@ isSupported(): boolean
 isEnabled(): boolean
 getStatus(): AdvancedProtectionStatus            // synchronous snapshot
 getStatusAsync(): Promise<AdvancedProtectionStatus>
-addListener(listener): EventSubscription         // live changes; .remove() to stop
+addListener(listener): AdvancedProtectionSubscription  // live changes; .remove() to stop
 useAdvancedProtection(): AdvancedProtectionHookState  // React hook
 ```
 
@@ -67,6 +67,12 @@ Expo names its own modules `expo-*`, with native names like `ExpoSomething` and 
 Android 7 to 15 don't have `AdvancedProtectionManager`. If a class that mentions it gets loaded on those versions, ART can fail with `NoClassDefFoundError` or `VerifyError` and crash the app.
 
 So exactly one file, `PlatformProtectionService.kt`, mentions `AdvancedProtectionManager`. It's marked `@RequiresApi(36)` and only created after a `Build.VERSION.SDK_INT >= 36` check. Everything else talks to it through a small internal interface, `ProtectionService`.
+
+The source alone doesn't guarantee this in the build apps ship. Expo's release builds run R8, which inlines small methods and merges classes. The release-candidate audit found that R8 had inlined the adapter into `YloveAdvancedProtectionModule` and one of its lambdas, which load on every Android version, leaving `AdvancedProtectionManager` references there. ART treats an unresolvable class in those places as a soft verification failure (the class is verified again at runtime and runs slower), not a crash, and an Android 15 emulator ran that build normally. But it undid the isolation this decision depends on. So:
+
+- The library ships `android/consumer-rules.pro`, which apps' release builds apply automatically. It keeps the adapter and its nested classes whole: no inlining or merging, though R8 can still shorten their names.
+- The callback and the registration are named nested classes rather than lambdas, so the rules match them.
+- CI checks the artifact, not the source. `scripts/check-api36-isolation.sh` reads the minified example APK, maps class names back through R8's mapping, and fails if any class other than the adapter (or R8's API outlines of it) references `android.security.advancedprotection`.
 
 That interface is also what makes the logic testable. `AdvancedProtectionHelper` (permission check, `SecurityException` handling, register-once, unregister-once, locking) is plain Kotlin that takes a `ProtectionService`, so JVM unit tests can give it a fake one. The alternative, mocking Android's `final` stub class, is fragile.
 
@@ -119,6 +125,6 @@ The original build spec asked for `expo.modules.advancedprotection` / `ExpoAdvan
 - **TypeScript:** Jest tests for every row in the table above, malformed and hostile native data, the hook's live updates (including on → off → on, as with a pause), `refresh()`, foreground re-checks, failed re-reads and cleanup.
 - **Packaging:** `npm run test:consumer` loads the packed tarball from an app-style Jest setup.
 - **Config plugin:** Jest tests that the permission is added once, stays single when the plugin runs twice, and is skipped when asked.
-- **Android:** JVM unit tests for the helper with a fake `ProtectionService`. CI also builds the example app (so the Kotlin compiles against the real Expo and Android SDKs) and checks the generated manifest.
+- **Android:** JVM unit tests for the helper with a fake `ProtectionService`. CI also builds the example app as a minified release build (so the Kotlin compiles against the real Expo and Android SDKs), checks the generated manifest and the APK's permission, and checks that no class outside the adapter references Android 16 classes.
 - **iOS:** CI builds the example app for the simulator.
 - **On devices:** the README has step-by-step instructions for Android 16 and 17 emulators and devices.
