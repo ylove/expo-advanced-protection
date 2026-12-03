@@ -10,7 +10,7 @@ Know whether the user turned on **Android Advanced Protection Mode**, and react 
 const { enabled } = useAdvancedProtection();
 ```
 
-> **Status: release candidate (`0.1.0-rc.1`), not on npm yet.** It's being security-tested before the first npm release. Until then, install the tarball from the [GitHub pre-release](https://github.com/ylove/expo-advanced-protection/releases) (see [Install](#install)).
+> **Status: release candidate (`0.1.0-rc.2`), not on npm yet.** It carries the fixes from a security test of the first release candidate (see the [changelog](CHANGELOG.md)), ahead of the first npm release. Until then, install the tarball from the [GitHub pre-release](https://github.com/ylove/expo-advanced-protection/releases) (see [Install](#install)).
 >
 > **Community package, not an official Expo module.** It is not affiliated with or endorsed by Expo or Google. If Expo ships an official module for Advanced Protection, this package will be deprecated in its favour, with a migration note here and on npm. Its scoped name and its own native names (`YloveAdvancedProtection`) let both be installed side by side while you migrate.
 
@@ -35,9 +35,9 @@ npx expo install @ylove/expo-advanced-protection
 Until then, install the release candidate's tarball from the [pre-release](https://github.com/ylove/expo-advanced-protection/releases), after checking it against the SHA-256 in the release notes:
 
 ```sh
-curl -fLO https://github.com/ylove/expo-advanced-protection/releases/download/v0.1.0-rc.1/ylove-expo-advanced-protection-0.1.0-rc.1.tgz
-shasum -a 256 ylove-expo-advanced-protection-0.1.0-rc.1.tgz   # must match the release notes
-npm install ./ylove-expo-advanced-protection-0.1.0-rc.1.tgz
+curl -fLO https://github.com/ylove/expo-advanced-protection/releases/download/v0.1.0-rc.2/ylove-expo-advanced-protection-0.1.0-rc.2.tgz
+shasum -a 256 ylove-expo-advanced-protection-0.1.0-rc.2.tgz   # must match the release notes
+npm install ./ylove-expo-advanced-protection-0.1.0-rc.2.tgz
 ```
 
 Then add the config plugin in `app.json` (`npx expo install` may already have added it; keep a single entry):

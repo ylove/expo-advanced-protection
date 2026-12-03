@@ -10,6 +10,12 @@ updates:
     cooldown:
       default-days: 7
     labels: [dependencies]
+    # react and react-native must match the versions the Expo SDK is built for (react-native ships
+    # a renderer for one exact react version). They move with an Expo SDK upgrade, by hand.
+    ignore:
+      - dependency-name: react
+      - dependency-name: react-native
+      - dependency-name: '@types/react'
     groups:
       dev-tooling:
         update-types: [minor, patch]
@@ -48,6 +54,10 @@ updates:
     ignore:
       - dependency-name: '*'
         update-types: [version-update:semver-major]
+      # Pinned by the Expo SDK (see above): `npx expo install --fix` moves them.
+      - dependency-name: react
+      - dependency-name: react-native
+      - dependency-name: '@types/react'
     groups:
       example:
         update-types: [minor, patch]

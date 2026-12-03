@@ -4,13 +4,13 @@ plugins {
 }
 
 group = 'dev.yitzjordan.advancedprotection'
-version = '0.1.0-rc.1'
+version = '0.1.0-rc.2'
 
 android {
   namespace "dev.yitzjordan.advancedprotection"
   defaultConfig {
     versionCode 1
-    versionName "0.1.0-rc.1"
+    versionName "0.1.0-rc.2"
     // R8 rules for apps' release builds: keep Android 16 classes out of classes that load on every
     // Android version. See consumer-rules.pro.
     consumerProguardFiles 'consumer-rules.pro'
