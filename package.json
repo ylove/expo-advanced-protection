@@ -25,7 +25,8 @@
     "format": "prettier --write .",
     "test": "jest",
     "prepack": "npm run clean && npm run build",
-    "test:consumer": "bash scripts/consumer-smoke.sh"
+    "test:consumer": "bash scripts/consumer-smoke.sh",
+    "hygiene": "bash scripts/hygiene.sh"
   },
   "keywords": [
     "react-native",
