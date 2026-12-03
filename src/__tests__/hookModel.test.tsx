@@ -8,6 +8,10 @@ import { useAdvancedProtection } from '../index';
 // A model check of the hook: every short sequence of things that can happen to it, against a
 // simulated Android. The other hook tests each pin one scenario; this one looks for the scenario
 // nobody thought of.
+//
+// What it leaves out: it mounts one hook, failed reads are a thrown native call, and it doesn't
+// check lastChangedAt. A second hook that mounts while reads fail gets no event of its own (Android
+// repeats the state for the first listener only); that case is a known limitation, not modelled.
 
 let mockNative: AdvancedProtectionNativeModule | null = null;
 jest.mock('../ExpoAdvancedProtectionModule', () => ({
@@ -40,7 +44,7 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-it('ends up agreeing with Android after every sequence of changes, events, re-reads and failed reads', async () => {
+it('agrees with Android during and after every sequence of changes, events, re-reads and failed reads', async () => {
   jest.replaceProperty(Platform, 'OS', 'android');
   let appStateHandler: ((state: AppStateStatus) => void) | undefined;
   jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, handler) => {
@@ -78,8 +82,10 @@ it('ends up agreeing with Android after every sequence of changes, events, re-re
             },
             getStatusAsync: async () => null,
             addListener: (_eventName, listener) => {
+              // Expo registers the Android callback for the first listener only, and Android
+              // repeats the current state when a callback registers.
+              if (listeners.size === 0) queued.push(truth);
               listeners.add(listener);
-              queued.push(truth); // Android repeats the current state when a callback registers
               return { remove: () => listeners.delete(listener) };
             },
           };
@@ -95,7 +101,24 @@ it('ends up agreeing with Android after every sequence of changes, events, re-re
             });
           };
 
-          for (const action of sequence) {
+          const check = (steps: Action[]) => {
+            const { reason, enabled } = result.current;
+            const outcome =
+              `starts ${startsOn ? 'on' : 'off'}, reads ${startsFailing ? 'failing' : 'working'}, ` +
+              `[${steps.join(', ')}]: Android says ${truth ? 'on' : 'off'}, ` +
+              `the hook says ${reason} / ${enabled ? 'on' : 'off'}`;
+            // Checked whenever no event is on its way. While one is, the hook follows events in
+            // the order Android sent them, so an older event can briefly override a newer read
+            // until the newest event lands.
+            if (queued.length > 0) return;
+            // The hook never claims an answer from Android that differs from Android's.
+            if (reason === 'ok' && enabled !== truth) wrong.push(`wrong answer: ${outcome}`);
+            // Once Android's current answer has arrived, by either route, the hook has it.
+            if (answered && enabled !== truth) wrong.push(`missed: ${outcome}`);
+          };
+
+          check([]);
+          for (const [index, action] of sequence.entries()) {
             if (action === 'flip') {
               truth = !truth;
               answered = false;
@@ -107,19 +130,11 @@ it('ends up agreeing with Android after every sequence of changes, events, re-re
             } else {
               readsFail = action === 'readsFail';
             }
+            check(sequence.slice(0, index + 1));
           }
           // Every event Android sent arrives in the end.
           while (queued.length > 0) await deliver();
-
-          const { reason, enabled } = result.current;
-          const outcome =
-            `starts ${startsOn ? 'on' : 'off'}, reads ${startsFailing ? 'failing' : 'working'}, ` +
-            `[${sequence.join(', ')}]: Android says ${truth ? 'on' : 'off'}, ` +
-            `the hook says ${reason} / ${enabled ? 'on' : 'off'}`;
-          // Never claim an answer from Android that differs from Android's.
-          if (reason === 'ok' && enabled !== truth) wrong.push(`wrong answer: ${outcome}`);
-          // Once Android's answer has arrived, by either route, the hook has it.
-          if (answered && enabled !== truth) wrong.push(`missed: ${outcome}`);
+          check([...sequence, 'deliver']);
 
           await unmount();
         }

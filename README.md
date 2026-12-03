@@ -133,7 +133,7 @@ interface AdvancedProtectionStatus {
   supported: boolean;         // Android 16+ with the Advanced Protection service
   enabled: boolean;           // Android reports it on (false whenever it can't be read)
   permissionGranted: boolean; // the permission is declared and granted (always false below Android 16, on iOS and web)
-  apiLevel: number | null;    // Android API level; null on iOS, web and Expo Go
+  apiLevel: number | null;    // Android API level; null on iOS, web and Expo Go, or if it couldn't be read
   reason: AdvancedProtectionReason;
 }
 

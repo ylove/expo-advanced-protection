@@ -44,17 +44,28 @@ function withStatus(
   };
 }
 
+/** Advanced Protection arrived in Android 16 (API 36). */
+const FIRST_API_LEVEL = 36;
+
+/** True when a failed read still says enough to rule out a real event: old Android, or no permission. */
+function rulesOutEvents(status: AdvancedProtectionStatus): boolean {
+  return (
+    status.apiLevel !== null && (status.apiLevel < FIRST_API_LEVEL || !status.permissionGranted)
+  );
+}
+
 /**
- * The status after an `onChange` event. An event is Android's answer, in every state:
+ * The status after an `onChange` event. An event is Android's answer too:
  *
  * - While the status is "ok", the event carries everything that changed.
- * - Otherwise a good read (`fresh`) is at least as new as the event and has every field, so it wins.
- *   That covers the first event after a read that failed earlier.
- * - If that read fails too (`service_unavailable`), the event is still Android answering, and Android
- *   only delivers events to an app that has the service and the permission. Dropping it would leave
- *   the hook "off" while Android says "on". `apiLevel` is whatever the reads last knew, possibly null.
- * - Any other reason (missing permission, old Android, no native module) can't produce a real event,
- *   so the read stands.
+ * - Otherwise the read taken when the event arrived (`fresh`) decides, with one exception. A read
+ *   that works is at least as new as the event and has every field. A read that says Android can't
+ *   be asked (missing permission, old Android, no native module) stands: no real event arrives then.
+ * - The exception: that read failed (`service_unavailable`), and neither it nor the status before
+ *   it says the device is too old or the permission is missing. The event is then still Android
+ *   answering, and Android only delivers events to an app that has the service and the
+ *   permission. Dropping it would leave the hook "off" while Android says "on". `apiLevel` is
+ *   whatever the reads knew: null when the native call itself threw.
  */
 function afterEvent(
   prev: AdvancedProtectionStatus,
@@ -63,6 +74,7 @@ function afterEvent(
 ): AdvancedProtectionStatus {
   if (prev.reason === 'ok') return { ...prev, enabled: event.enabled };
   if (fresh.reason !== 'service_unavailable') return fresh;
+  if (rulesOutEvents(prev) || rulesOutEvents(fresh)) return fresh;
   return {
     supported: true,
     enabled: event.enabled,
@@ -79,7 +91,7 @@ function afterEvent(
  * - Updates when Android reports a change, and re-checks when the app returns to the foreground,
  *   in case a change while the app was in the background didn't arrive as an event.
  * - Once Android has answered, a failed re-read keeps that answer (see `withStatus`).
- * - An event counts as Android's answer even when every read has failed (see `afterEvent`).
+ * - An event counts as Android's answer even when the reads so far have failed (see `afterEvent`).
  * - `lastChangedAt` only moves when `enabled` actually changes. Android repeats the current state
  *   once when a callback is registered; that repeat is not a change.
  * - Unsubscribes on unmount.
@@ -99,7 +111,13 @@ export function useAdvancedProtection(): AdvancedProtectionHookState {
     const subscription = addListener((event) => {
       // Read before setState: state updaters must be pure (StrictMode calls them twice).
       const fresh = getStatus();
-      setState((prev) => withStatus(prev, afterEvent(prev.status, event, fresh), event.timestamp));
+      const now = Date.now();
+      setState((prev) => {
+        const next = afterEvent(prev.status, event, fresh);
+        // The event's time when the event is what changed the value; the clock when the read did
+        // (the read can be newer than the event, so the event's time would be too early).
+        return withStatus(prev, next, next.enabled === event.enabled ? event.timestamp : now);
+      });
     });
 
     // Re-read once subscribed. If another listener already registered the native callback, Android
