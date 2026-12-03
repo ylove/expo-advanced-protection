@@ -3,9 +3,9 @@ package dev.yitzjordan.advancedprotection
 /** A stand-in for Android's AdvancedProtectionManager that tests can steer. */
 internal class FakeProtectionService : ProtectionService {
   var enabled = false
-  var throwOnQuery: Exception? = null
-  var throwOnRegister: Exception? = null
-  var throwOnUnregister: Exception? = null
+  var throwOnQuery: Throwable? = null
+  var throwOnRegister: Throwable? = null
+  var throwOnUnregister: Throwable? = null
   /** Like Android: call the listener with the current state as soon as it's registered. */
   var echoOnRegister = true
   /** Runs inside register(), before it returns: lets tests interleave other calls with it. */

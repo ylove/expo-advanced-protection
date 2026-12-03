@@ -7,7 +7,7 @@ Thanks for helping. This repo is built in public on purpose: issues come before 
 - **No runtime dependencies.** Only the peer dependencies on `expo`, `react` and `react-native`. If you believe a dependency is truly necessary, open an issue first.
 - **No network calls, no telemetry, no storage.** The module reads one system value and listens for changes. Keep it that way.
 - **Never fake the state.** No overrides, mocks or "simulate" switches in the library itself. Test doubles belong in tests; demo toggles belong in `example/`.
-- **Keep Android 16 classes isolated.** Only `PlatformProtectionService.kt` may reference `android.security.advancedprotection.*`, and it must stay behind a `Build.VERSION.SDK_INT >= 36` check. See [docs/DESIGN.md](docs/DESIGN.md#2-android-16-classes-live-in-one-class-that-older-android-never-loads).
+- **Keep Android 16 classes isolated.** Only `PlatformProtectionService.kt` may reference `android.security.advancedprotection.*`, and it must stay behind a `Build.VERSION.SDK_INT >= 36` check. Use named nested classes there, not lambdas, so `android/consumer-rules.pro` keeps matching them; CI checks the minified example APK. See [docs/DESIGN.md](docs/DESIGN.md#2-android-16-classes-live-in-one-class-that-older-android-never-loads).
 - **Fail toward `enabled: false` with a reason.** Never throw into the app, and never report `true` unless Android said so.
 
 ## Workflow
@@ -21,7 +21,8 @@ Thanks for helping. This repo is built in public on purpose: issues come before 
 ## Running the checks
 
 ```sh
-npm ci
+npm ci --ignore-scripts
+npm run hygiene
 npm run lint
 npm run typecheck
 npm run build

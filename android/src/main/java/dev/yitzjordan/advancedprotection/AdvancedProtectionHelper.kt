@@ -22,7 +22,10 @@ internal data class NativeProtectionStatus(
  * Plain Kotlin with no Android 16 types, so it is safe to load anywhere and is unit-tested with a
  * fake [ProtectionService]. Rules it keeps:
  * - Never throws, including from the system callback: an exception from the listener passed to
- *   [startObserving] is caught, so it can't crash the app on Android's main thread.
+ *   [startObserving] is caught, so it can't crash the app on Android's main thread. Linkage errors
+ *   (NoSuchMethodError and the like, from a device whose API 36 classes differ) count as failures
+ *   too. Other Errors (OutOfMemoryError and the like) are let through; [startObserving] clears its
+ *   registration state before rethrowing one.
  * - Anything that goes wrong becomes `enabled = false` with a reason.
  * - `enabled = true` only when the service answered with the permission granted.
  * - At most one system callback is registered at a time, and none after [stopObserving].
@@ -47,6 +50,8 @@ internal class AdvancedProtectionHelper(
     return try {
       serviceProvider()?.also { cachedService = it }
     } catch (_: Exception) {
+      null
+    } catch (_: LinkageError) {
       null
     }
   }
@@ -78,6 +83,8 @@ internal class AdvancedProtectionHelper(
     } catch (_: Exception) {
       // For example the system server died mid-call (DeadObjectException, rethrown as a RuntimeException).
       status(supported = false, permissionGranted = true, reason = REASON_SERVICE_UNAVAILABLE)
+    } catch (_: LinkageError) {
+      status(supported = false, permissionGranted = true, reason = REASON_SERVICE_UNAVAILABLE)
     }
   }
 
@@ -108,9 +115,11 @@ internal class AdvancedProtectionHelper(
       active = current
       registration = try {
         service.register(listener)
-      } catch (_: Exception) {
+      } catch (e: Throwable) {
+        // Whatever register() threw, nothing is registered: never stay marked as observing.
         active = null
-        return false
+        if (e is Exception || e is LinkageError) return false
+        throw e
       }
       if (active === current) {
         current.registration = registration
@@ -138,6 +147,8 @@ internal class AdvancedProtectionHelper(
       registration.unregister()
     } catch (_: Exception) {
       // The service may already be gone (process teardown); nothing more to clean up.
+    } catch (_: LinkageError) {
+      // As above.
     }
   }
 

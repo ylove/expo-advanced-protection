@@ -86,6 +86,11 @@ jobs:
         working-directory: example
         run: npm ci --ignore-scripts
 
+      # The example's packages end up in the APK: their registry signatures must verify too.
+      - name: Verify the example's package signatures
+        working-directory: example
+        run: npm audit signatures
+
       - name: Type-check the example app
         working-directory: example
         run: npm run typecheck
@@ -119,13 +124,25 @@ jobs:
           "$aapt2" dump permissions example/android/app/build/outputs/apk/release/app-release.apk \
             | grep -Fx "uses-permission: name='android.permission.QUERY_ADVANCED_PROTECTION_MODE'"
 
-      # Signed with the debug key from Expo's template: for emulators and test devices only.
+      # Signed with the debug key from Expo's template: for emulators and test devices only. The R8
+      # mapping is included so the APK's classes can be read back (it only covers the example app).
+      # Uploaded before the check below, so a build that fails it can still be inspected.
       - name: Upload the example APK (for testing on an emulator or device)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: example-apk
-          path: example/android/app/build/outputs/apk/release/app-release.apk
+          path: |
+            example/android/app/build/outputs/apk/release/app-release.apk
+            example/android/app/build/outputs/mapping/release/mapping.txt
           retention-days: 7
+
+      # Expo's release builds run R8, which could inline the Android 16 adapter into classes that
+      # load on every Android version. This checks the minified APK itself, not the source.
+      - name: Android 16 references stay in the adapter after R8
+        run: >-
+          bash scripts/check-api36-isolation.sh
+          example/android/app/build/outputs/apk/release/app-release.apk
+          example/android/app/build/outputs/mapping/release/mapping.txt
 
   # Builds the example app for the iOS simulator, which compiles the Swift module and its podspec.
   ios:
@@ -172,7 +189,7 @@ jobs:
 
   # Fails if the repo contains things a public repo never should: absolute home-directory paths,
   # email addresses, leftover merge-conflict markers, or invisible/bidirectional Unicode characters
-  # (the "Trojan Source" trick). The brackets and escapes stop these patterns matching this file.
+  # (the "Trojan Source" trick). The script fails closed if git grep itself errors.
   hygiene:
     name: hygiene
     runs-on: ubuntu-latest
@@ -182,17 +199,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: No absolute user paths
-        run: "! git grep -nIE '/U[s]ers/[A-Za-z]|/h[o]me/[a-z][a-z0-9_-]+/|C:\\\\U[s]ers\\\\' -- . ':!LICENSE'"
-
-      - name: No email addresses
-        run: "! git grep -nIE '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[a-z]{2,}' -- . ':!LICENSE' ':!package-lock.json' ':!example/package-lock.json' | grep -vE 'noreply@|@users\\.noreply\\.github\\.com|example\\.(com|org)|git@github\\.com'"
-
-      - name: No merge conflict markers
-        run: "! git grep -nE '^(<{7}|>{7}) ' -- ."
-
-      - name: No invisible or bidirectional Unicode
-        run: "! git grep -nIP '[\\x{200B}-\\x{200F}\\x{202A}-\\x{202E}\\x{2060}-\\x{2064}\\x{2066}-\\x{2069}\\x{FEFF}]' -- ."
+      - name: Repository hygiene
+        run: bash scripts/hygiene.sh
 
   # The one check name branch protection watches. Runs even when a job above failed or was
   # skipped, and fails unless every job it needs succeeded. New jobs are added to `needs`.

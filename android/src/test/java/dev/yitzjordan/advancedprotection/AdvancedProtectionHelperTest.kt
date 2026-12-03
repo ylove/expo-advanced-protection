@@ -76,6 +76,26 @@ class AdvancedProtectionHelperTest {
   }
 
   @Test
+  fun `a linkage error on query becomes service_unavailable, never enabled`() {
+    service.enabled = true
+    service.throwOnQuery = NoSuchMethodError("isAdvancedProtectionEnabled")
+    val status = helper().queryStatus()
+    assertFalse(status.enabled)
+    assertEquals("service_unavailable", status.reason)
+  }
+
+  @Test
+  fun `a service provider that throws a linkage error counts as no service`() {
+    val helper = AdvancedProtectionHelper(
+      apiLevel = 37,
+      serviceProvider = { throw NoClassDefFoundError("AdvancedProtectionManager") },
+      hasPermission = { true },
+    )
+    assertEquals("service_unavailable", helper.queryStatus().reason)
+    assertFalse(helper.startObserving { })
+  }
+
+  @Test
   fun `missing service is service_unavailable`() {
     serviceAvailable = false
     assertEquals(
@@ -214,6 +234,40 @@ class AdvancedProtectionHelperTest {
     // A later attempt is allowed to try again.
     service.throwOnRegister = null
     assertTrue(helper.startObserving { events += it })
+  }
+
+  @Test
+  fun `a linkage error on register leaves nothing registered, and a later start registers`() {
+    service.throwOnRegister = NoSuchMethodError("registerAdvancedProtectionCallback")
+    val helper = helper()
+    assertFalse(helper.startObserving { events += it })
+    assertFalse(helper.isObserving())
+    service.throwOnRegister = null
+    assertTrue(helper.startObserving { events += it })
+    assertEquals(2, service.registerCalls)
+    assertEquals(listOf(false), events)
+  }
+
+  @Test
+  fun `a fatal error from register is rethrown, after clearing the registration state`() {
+    service.throwOnRegister = OutOfMemoryError("test")
+    val helper = helper()
+    try {
+      helper.startObserving { }
+      throw AssertionError("expected the OutOfMemoryError to be rethrown")
+    } catch (_: OutOfMemoryError) {
+      // Expected.
+    }
+    assertFalse(helper.isObserving())
+  }
+
+  @Test
+  fun `stop survives an unregister that throws a linkage error`() {
+    service.throwOnUnregister = NoSuchMethodError("unregisterAdvancedProtectionCallback")
+    val helper = helper()
+    helper.startObserving { }
+    helper.stopObserving()
+    assertFalse(helper.isObserving())
   }
 
   @Test

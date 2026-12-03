@@ -11,13 +11,13 @@ So the signal says: *"this person has asked for maximum protection."* It's a **u
 ## What the signal is NOT
 
 1. **It is not device attestation.** The value comes from the device's own system service, which this app has to trust. On a rooted or otherwise compromised device, an attacker can hook the system service or this module and report whatever they like. If you need to know that a device or app hasn't been tampered with, use [Play Integrity](https://developer.android.com/google/play/integrity) and verify the verdict on your server.
-2. **"Off" is not a reason to lower your guard.** `enabled: false` covers many cases: the user never turned AAPM on, paused it, the OS is too old, the permission is missing, or the module isn't installed. Use the signal **only to add** protections (stricter auth, blocking screenshots, turning off risky features). Never use `enabled: false` to relax a default you would otherwise keep.
+2. **"Off" is not a reason to lower your guard.** `enabled: false` covers many cases: the user never turned AAPM on, turned it off, probably paused it (unverified: see Known limitations), the OS is too old, the permission is missing, or the module isn't installed. Use the signal **only to add** protections (stricter auth, blocking screenshots, turning off risky features). Never use `enabled: false` to relax a default you would otherwise keep.
 3. **It is not a server-side control.** Anything your server enforces must be decided on the server. A client can always lie about its own state.
 
 ## Design rules that follow from this
 
 - **Fail toward "off", and say why.** Every path that can't read the real state returns `enabled: false` with a `reason` (`unsupported_platform`, `unsupported_os_version`, `missing_permission`, `service_unavailable`, `native_module_unavailable`). Because apps only *add* protection when `enabled` is true, failing toward false never weakens an app's baseline. It only means the extra protections don't switch on. One exception, in the hook only: once Android has answered, a later re-read that fails keeps Android's answer instead of falling to "off", so a single failed read can't switch an app's extra protections off while the callback is still delivering real changes.
-- **No spoofing, no simulation.** The library has no API to fake or override the state. The example app's "UI preview" toggle lives only in the example and is labeled as such.
+- **No spoofing, no simulation.** The library has no API to fake or override the state. The example app's "UI preview" toggle lives only in the example and is labeled as such. Code running inside the app is trusted, as it is for any library: it could emit events on the native module's emitter directly, just as it could change any of its own behaviour. That isn't a boundary this module (or any in-process library) can defend.
 - **No private APIs.** On iOS, Apple's Lockdown Mode has no public API for third-party apps to query, so the module reports `unsupported_platform` rather than guessing.
 
 ## Assets and trust boundaries
@@ -38,7 +38,7 @@ Trust boundaries:
 
 - **No network, no telemetry, no storage.** It reads one system value and listens for changes. Nothing leaves the device.
 - **Zero runtime dependencies.** Only peer dependencies on `expo`, `react` and `react-native`.
-- **Android 16 classes are isolated.** Every reference to `AdvancedProtectionManager` lives in one class that is only loaded on API 36+, so Android 7 to 15 never try to load or verify it.
+- **Android 16 classes are isolated.** Every reference to `AdvancedProtectionManager` lives in one class that the module only creates on API 36+, so Android 7 to 15 never load it. Release builds run R8, which would otherwise inline that class into classes that load everywhere: the library ships R8 rules that keep it whole, and CI checks the minified example APK. A release build from before those R8 rules ran normally on an Android 15 emulator; the current build hasn't been run on Android 15 or older yet.
 - **The system callback is only held while someone listens.** It's registered when the first JavaScript listener subscribes and unregistered when the last one leaves or the module is destroyed.
 - **Read-only.** The module can't change AAPM. The permission it uses only allows querying.
 
