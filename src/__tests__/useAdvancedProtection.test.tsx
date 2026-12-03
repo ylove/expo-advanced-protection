@@ -77,6 +77,86 @@ it('follows on -> off -> on, as with Android 17 pausing and re-enabling', async 
   expect(status(result)).toEqual({ ...ANDROID_37_ON, lastChangedAt: 10_820_000 });
 });
 
+it("believes an event when every read has failed: an event is Android's answer too", async () => {
+  // The first read, the read after subscribing and the read at event time all fail.
+  fake.module.getStatus.mockImplementation(() => {
+    throw new Error('binder error');
+  });
+  const { result } = await renderHook(() => useAdvancedProtection());
+  expect(status(result)).toMatchObject({ enabled: false, reason: 'service_unavailable' });
+
+  await act(() => fake.emit({ enabled: true, timestamp: 10_000 }));
+  expect(status(result)).toEqual({
+    supported: true,
+    enabled: true,
+    permissionGranted: true,
+    apiLevel: null, // no read has worked yet, so the API level isn't known
+    reason: 'ok',
+    lastChangedAt: 10_000,
+  });
+
+  // A foreground re-check that still fails keeps Android's answer.
+  await act(() => appStateHandler?.('active'));
+  expect(status(result)).toMatchObject({ enabled: true, reason: 'ok', lastChangedAt: 10_000 });
+
+  // Once reads work again, the full status replaces the one built from the event.
+  fake.module.getStatus.mockImplementation(() => ANDROID_37_ON);
+  await act(() => appStateHandler?.('active'));
+  expect(status(result)).toEqual({ ...ANDROID_37_ON, lastChangedAt: 10_000 });
+});
+
+it("doesn't believe an event while a read says Android can't be asked", async () => {
+  // Without the permission Android never delivers events, so an event here isn't Android's.
+  fake.setStatus(ANDROID_37_NO_PERMISSION);
+  const { result } = await renderHook(() => useAdvancedProtection());
+  await act(() => fake.emit({ enabled: true, timestamp: 10_000 }));
+  expect(status(result)).toEqual({ ...ANDROID_37_NO_PERMISSION, lastChangedAt: null });
+
+  // Nor once a later read fails outright: the hook already knows the permission is missing.
+  fake.module.getStatus.mockImplementation(() => {
+    throw new Error('binder error');
+  });
+  await act(() => fake.emit({ enabled: true, timestamp: 20_000 }));
+  expect(status(result)).toMatchObject({ enabled: false });
+});
+
+it.each([
+  ['the service and the permission are both missing', { apiLevel: 37, permissionGranted: false }],
+  ['the device is older than Android 16', { apiLevel: 35, permissionGranted: true }],
+])("doesn't believe an event when a failed read says %s", async (_name, fields) => {
+  fake.setStatus({ supported: false, enabled: false, reason: 'service_unavailable', ...fields });
+  const { result } = await renderHook(() => useAdvancedProtection());
+  await act(() => fake.emit({ enabled: true, timestamp: 10_000 }));
+  expect(status(result)).toMatchObject({ enabled: false, reason: 'service_unavailable' });
+});
+
+it('believes an event after failed reads shaped the way the Android module reports them', async () => {
+  // A binder error inside the native module: the API level and the permission are known.
+  fake.setStatus({
+    supported: false,
+    enabled: false,
+    permissionGranted: true,
+    apiLevel: 37,
+    reason: 'service_unavailable',
+  });
+  const { result } = await renderHook(() => useAdvancedProtection());
+  await act(() => fake.emit({ enabled: true, timestamp: 10_000 }));
+  expect(status(result)).toEqual({ ...ANDROID_37_ON, lastChangedAt: 10_000 });
+});
+
+it('dates a change by the clock when a newer read, not the event, is what changed the value', async () => {
+  // Reads fail at mount. Android's repeat ("off", at 1,000) is still queued when the user turns
+  // protection on and reads recover; the repeat then arrives with the newer read saying "on".
+  fake.module.getStatus.mockImplementation(() => {
+    throw new Error('binder error');
+  });
+  const { result } = await renderHook(() => useAdvancedProtection());
+  fake.module.getStatus.mockImplementation(() => ANDROID_37_ON);
+  jest.spyOn(Date, 'now').mockReturnValue(9_000);
+  await act(() => fake.emit({ enabled: false, timestamp: 1_000 }));
+  expect(status(result)).toEqual({ ...ANDROID_37_ON, lastChangedAt: 9_000 });
+});
+
 it('ignores the repeat Android sends when the callback is registered', async () => {
   const { result } = await renderHook(() => useAdvancedProtection());
   const before = result.current;

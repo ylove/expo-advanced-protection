@@ -90,9 +90,19 @@ Every status object and event from native code goes through a validator. Anythin
 
 The validator reads each field once and checks the copy, so a value can't pass the check and then change. `reason: "ok"` is only accepted with an API level of 36 or higher, since Android can't have answered on an older version. An event payload that throws while it's read is caught and logged like a throwing listener, and a listener that was removed during an event isn't called again.
 
-### 6. A failed re-read doesn't overwrite Android's answer
+### 6. Android's answer is believed by whichever route it arrives
 
 The hook re-reads the status on `refresh()` and when the app returns to the foreground. If that read fails (`service_unavailable`) after Android has already answered (`ok`), the hook keeps Android's answer and doesn't record a change. Turning a known "on" into "off" because one read failed would silently drop an app's extra protections, which is the failure the threat model ranks worst, while the registered callback keeps delivering every real change. `getStatus()` itself still reports the failure as it happened.
+
+The same rule runs the other way. Android's answer reaches the hook by two routes: a status read, and an `onChange` event. If the hook has no `ok` status yet and the read taken when an event arrives fails too, the event is still Android answering, and Android only delivers events to an app that has the service and the permission. So the hook takes the event as an `ok` status instead of staying "off" while Android says "on". Its `apiLevel` is whatever the reads knew, which is `null` if the native call itself threw.
+
+Two guards keep that narrow. A read that works always wins over the event, since it is at least as new. And the event is not believed if anything the hook has read rules a real event out: a reason other than `service_unavailable` at the event, or a failed read that still reports an API level below 36 or a missing permission.
+
+This is the one place where an event alone produces `reason: "ok"`. Code inside the app could already emit events on the module's emitter (see THREAT_MODEL.md); what it gains here is a false "on" on a device whose reads fail, never a false "off".
+
+**Known limitation:** Android repeats the current state only when the system callback registers, which Expo does for the first JavaScript listener. A second `useAdvancedProtection()` that mounts while reads are failing has no event of its own to go on, and stays `service_unavailable` until a read works or the next real change arrives.
+
+A model-check test (`src/__tests__/hookModel.test.tsx`) runs every short sequence of changes, event deliveries, foreground re-checks and read failures for one hook against a simulated Android. At every point where no event is on its way, it checks that the hook doesn't report an `ok` answer that differs from Android's and hasn't missed an answer that reached JavaScript.
 
 ### 7. iOS and web are decided in JavaScript
 
@@ -122,7 +132,7 @@ The original build spec asked for `expo.modules.advancedprotection` / `ExpoAdvan
 
 ## Testing
 
-- **TypeScript:** Jest tests for every row in the table above, malformed and hostile native data, the hook's live updates (including on → off → on, as with a pause), `refresh()`, foreground re-checks, failed re-reads and cleanup.
+- **TypeScript:** Jest tests for every row in the table above, malformed and hostile native data, the hook's live updates (including on → off → on, as with a pause), `refresh()`, foreground re-checks, failed re-reads and cleanup, plus a model check of the hook over every short sequence of those.
 - **Packaging:** `npm run test:consumer` loads the packed tarball from an app-style Jest setup.
 - **Config plugin:** Jest tests that the permission is added once, stays single when the plugin runs twice, and is skipped when asked.
 - **Android:** JVM unit tests for the helper with a fake `ProtectionService`. CI also builds the example app as a minified release build (so the Kotlin compiles against the real Expo and Android SDKs), checks the generated manifest and the APK's permission, and checks that no class outside the adapter references Android 16 classes.
