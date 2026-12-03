@@ -172,8 +172,8 @@ From December 2026, Android 17 lets users **pause** Advanced Protection for thre
 
 **What's verified and what isn't:**
 
-- **Verified in CI on every change**, on an Android 16 (API 36) emulator, with the example's minified release build: the app reports `ok`, and switching Advanced Protection on and off delivers one `onChange` event per switch, live, with the status following.
-- **Verified in CI on every change**, on Android 7 (API 24) and Android 15 (API 35) emulators, with the same build: the app starts, stays up and reports `unsupported_os_version`, with no events. Android 8 to 14 aren't run.
+- **Verified in CI on every change**, on Android 16 (API 36) and Android 17 (API 37) emulators, with the example's minified release build: the app reports `ok`. Switching Advanced Protection on and off with `adb shell cmd advanced_protection` delivers exactly one `onChange` event per switch, live, and the status ends up right. A re-check while it's on (the app goes to the background and returns) keeps it on.
+- **Verified in CI on every change**, on Android 7 (API 24) and Android 15 (API 35) emulators, with the same build: the app starts, survives going to the background and back, and reports `unsupported_os_version`, with no events and nothing logged by the module. API 25 to 34 (Android 7.1 to 14) aren't run.
 - **Verified by hand** on an Android 16 emulator: a build without the permission reports `missing_permission` and receives no events.
 - **Expected, not yet verified on a device:** what Android 17 reports **during the pause**. Google hasn't documented it. The most likely behaviour is that `isAdvancedProtectionEnabled()` returns `false` and the callback fires, as with turning it off; Android 17's SDK adds no separate "paused" API. If the callback didn't fire, the hook's foreground re-check would still catch the pause when the user comes back from Settings. It would not catch the automatic re-enable three hours later if your app is open at that moment: nothing would notice until the app next returns to the foreground or you call `refresh()`. `addListener()` on its own does no re-check. Results from real Android 17 devices are very welcome in an issue.
 - **Not exposed:** the individual features Android 17 groups as opt-in "expert features" (USB protection, Wi-Fi protection, intrusion logging). Android's public API (API 36 and 37) only reports whether Advanced Protection as a whole is on.
@@ -210,7 +210,7 @@ npx expo run:android      # with an Android 16 (API 36) or 17 (API 37) emulator 
 4. **On Android 17:** pause Advanced Protection from Settings, return to the app, and note whether the pill switches to `OFF / PAUSED` and whether the event log shows an event. Then leave the app open until the pause ends, and note whether it switches back to `ON` by itself. Please report what you see in an issue (see the section above).
 5. On an Android 15 (API 35) or older emulator, the app should show an `UNAVAILABLE` pill, `Supported: no` and `Reason: unsupported_os_version`.
 
-CI runs steps 2, 3 and 5 on emulators with `scripts/emulator-smoke.sh <app-release.apk>`, which reads the example's log lines; you can run it against any connected emulator or device.
+CI does the equivalent of steps 2, 3 and 5 on emulators with `scripts/emulator-smoke.sh <app-release.apk>`. It checks the status and events the example logs, not what's on screen. You can run it against any connected emulator; it refuses to run on a real device, because it switches Advanced Protection off and on.
 
 The example's **[UI Preview Only]** switch changes only the demo screen, for previewing the hardened UI on devices without Advanced Protection. The library itself has no API to fake the state.
 

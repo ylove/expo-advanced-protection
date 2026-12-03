@@ -148,8 +148,8 @@ jobs:
   # is in it, not what Android does with it.
   # - API 24 (Android 7, the oldest Expo supports) and API 35 (Android 15, the newest without
   #   Advanced Protection): the app must start, stay up and report "unsupported_os_version".
-  # - API 36 (Android 16): the app must report "ok" and follow Advanced Protection being switched
-  #   on and off, live.
+  # - API 36 (Android 16) and API 37 (Android 17): the app must report "ok" and follow Advanced
+  #   Protection being switched on and off, live, with exactly one event per switch.
   android-run:
     name: android run (api ${{ matrix.api }})
     needs: android
@@ -164,6 +164,8 @@ jobs:
           - api: 35
             target: google_apis
           - api: 36
+            target: google_apis
+          - api: '37.0'
             target: google_apis
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

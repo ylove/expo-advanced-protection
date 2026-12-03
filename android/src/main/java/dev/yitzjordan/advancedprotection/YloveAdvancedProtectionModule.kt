@@ -56,6 +56,21 @@ class YloveAdvancedProtectionModule : Module() {
     }
   }
 
+  /**
+   * Expo runs the lifecycle blocks below inside a promise that nothing reads, so an exception or a
+   * linkage error thrown there would vanish without a trace. Log it instead. Other Errors
+   * (OutOfMemoryError and the like) are let through, as in [AdvancedProtectionHelper].
+   */
+  private inline fun logged(what: String, block: () -> Unit) {
+    try {
+      block()
+    } catch (e: Exception) {
+      Log.e(TAG, "Failed to $what", e)
+    } catch (e: LinkageError) {
+      Log.e(TAG, "Failed to $what", e)
+    }
+  }
+
   override fun definition() = ModuleDefinition {
     Name("YloveAdvancedProtection")
 
@@ -73,18 +88,24 @@ class YloveAdvancedProtectionModule : Module() {
     // when the first listener is added, so a failure here means no events until all listeners are
     // removed and one is added again: say why in logcat.
     OnStartObserving(EVENT_ON_CHANGE) {
-      if (!helpers.startObserving(::emitChange) && Build.VERSION.SDK_INT >= ADVANCED_PROTECTION_MIN_API) {
-        Log.w(TAG, "Not listening for Advanced Protection changes: ${readStatus()["reason"]}")
+      logged("start listening for Advanced Protection changes") {
+        if (!helpers.startObserving(::emitChange) && Build.VERSION.SDK_INT >= ADVANCED_PROTECTION_MIN_API) {
+          Log.w(TAG, "Not listening for Advanced Protection changes: ${readStatus()["reason"]}")
+        }
       }
     }
 
     OnStopObserving(EVENT_ON_CHANGE) {
-      helpers.stopObserving()
+      logged("stop listening for Advanced Protection changes") {
+        helpers.stopObserving()
+      }
     }
 
     // For example on a JavaScript reload: never leave a system callback behind.
     OnDestroy {
-      helpers.destroy()
+      logged("release the Advanced Protection callback") {
+        helpers.destroy()
+      }
     }
   }
 }
