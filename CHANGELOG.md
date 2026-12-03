@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.0.0] - 2026-12-03
+
+First stable release. The code is the same as `0.1.0-rc.2`; only the version number and the install instructions changed. Not on npm yet: install the tarball from the GitHub release.
+
+From here on, the public API in the README (`useAdvancedProtection`, `getStatus`, `getStatusAsync`, `isSupported`, `isEnabled`, `addListener`, the status fields and reasons, and the config plugin's `injectPermission` option) follows semantic versioning.
+
+The known limitations listed under `0.1.0-rc.2` still apply.
+
 ## [0.1.0-rc.2] - 2026-12-03
 
 Second release candidate, with the fixes from a security test of `0.1.0-rc.1`. Not published to npm.
@@ -53,5 +61,6 @@ First release candidate, for security testing before the first npm release. Not 
 - A release build from before the R8 rules ran on an Android 15 (API 35) emulator; this release's build hasn't been run on Android 15 or older yet.
 - Android's individual "expert features" (USB, Wi-Fi, intrusion logging) aren't exposed: Android's public API only reports whether Advanced Protection as a whole is on.
 
+[1.0.0]: https://github.com/ylove/expo-advanced-protection/releases/tag/v1.0.0
 [0.1.0-rc.2]: https://github.com/ylove/expo-advanced-protection/releases/tag/v0.1.0-rc.2
 [0.1.0-rc.1]: https://github.com/ylove/expo-advanced-protection/releases/tag/v0.1.0-rc.1
