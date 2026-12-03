@@ -94,7 +94,7 @@ On iOS and web the answer is always "unsupported", so the TypeScript layer retur
 
 ### 8. compileSdk follows the app, with a floor of 36
 
-Like every Expo module, the Android library compiles with the app's `compileSdkVersion`. If that's below 36, the Gradle build fails straight away with a message that says how to fix it. The example app and the README use 37 (Android 17). The module only uses API 36 classes, so forcing 37 on apps would add friction without adding anything.
+Like every Expo module, the Android library compiles with the app's `compileSdkVersion`. If that's below 36, the Gradle build fails straight away with a message that says how to fix it. Expo SDK 58 already compiles against 37 (Android 17) by default, and the example app sets it explicitly. The module only uses API 36 classes, so requiring 37 would add friction without adding anything.
 
 ### 9. Peer dependency on `expo`, no runtime dependencies
 

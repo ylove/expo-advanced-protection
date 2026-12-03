@@ -28,6 +28,6 @@ npm run build
 npm test
 ```
 
-Android unit tests and the example app build are described in the README under **Testing on Android 16 / 17**.
+The Android unit test command is in the README under **Development**, and testing the example app on an emulator or device under **Testing on Android 16 / 17**.
 
 Security problems go through [private reporting](SECURITY.md), not public issues.
