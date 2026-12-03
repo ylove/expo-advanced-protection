@@ -6,8 +6,9 @@
 # adapter's methods, and merges its class, into classes that load on every Android version (the
 # module itself), which leaves API 36 type references there.
 #
-# -keep without "allowoptimization" stops R8 inlining, merging or rewriting these classes and
-# members. "allowobfuscation" still lets R8 shorten their names, so apps lose nothing else.
+# -keep without "allowoptimization" stops R8 inlining these methods into other classes, merging
+# these classes, or changing their signatures. R8 still optimizes the code inside them, and
+# "allowobfuscation" still lets it shorten their names, so apps lose nothing else.
 # CI checks the minified example APK: see scripts/check-api36-isolation.sh.
 -keep,allowobfuscation class dev.yitzjordan.advancedprotection.PlatformProtectionService { *; }
 -keep,allowobfuscation class dev.yitzjordan.advancedprotection.PlatformProtectionService$* { *; }

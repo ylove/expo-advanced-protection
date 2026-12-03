@@ -24,7 +24,8 @@ internal data class NativeProtectionStatus(
  * - Never throws, including from the system callback: an exception from the listener passed to
  *   [startObserving] is caught, so it can't crash the app on Android's main thread. Linkage errors
  *   (NoSuchMethodError and the like, from a device whose API 36 classes differ) count as failures
- *   too. Only fatal VM errors such as OutOfMemoryError are let through, after cleaning up.
+ *   too. Other Errors (OutOfMemoryError and the like) are let through; [startObserving] clears its
+ *   registration state before rethrowing one.
  * - Anything that goes wrong becomes `enabled = false` with a reason.
  * - `enabled = true` only when the service answered with the permission granted.
  * - At most one system callback is registered at a time, and none after [stopObserving].

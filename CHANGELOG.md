@@ -20,7 +20,7 @@ First release candidate, for security testing before the first npm release. Not 
 ### Known limitations
 
 - What Android 17 reports during its 3-hour pause hasn't been verified on a device yet (expected: `enabled: false` and an `onChange` event).
-- A release build has run on an Android 15 (API 35) emulator; Android 7 to 14 haven't been run yet.
+- A release build from before the R8 rules ran on an Android 15 (API 35) emulator; this release's build hasn't been run on Android 15 or older yet.
 - Android's individual "expert features" (USB, Wi-Fi, intrusion logging) aren't exposed: Android's public API only reports whether Advanced Protection as a whole is on.
 
 [0.1.0-rc.1]: https://github.com/ylove/expo-advanced-protection/releases/tag/v0.1.0-rc.1

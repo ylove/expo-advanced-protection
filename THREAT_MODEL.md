@@ -38,7 +38,7 @@ Trust boundaries:
 
 - **No network, no telemetry, no storage.** It reads one system value and listens for changes. Nothing leaves the device.
 - **Zero runtime dependencies.** Only peer dependencies on `expo`, `react` and `react-native`.
-- **Android 16 classes are isolated.** Every reference to `AdvancedProtectionManager` lives in one class that the module only creates on API 36+, so Android 7 to 15 never load it. Release builds run R8, which would otherwise inline that class into classes that load everywhere: the library ships R8 rules that keep it whole, and CI checks the minified example APK. A release build has run on an Android 15 emulator; Android 7 to 14 haven't been run yet.
+- **Android 16 classes are isolated.** Every reference to `AdvancedProtectionManager` lives in one class that the module only creates on API 36+, so Android 7 to 15 never load it. Release builds run R8, which would otherwise inline that class into classes that load everywhere: the library ships R8 rules that keep it whole, and CI checks the minified example APK. A release build from before those R8 rules ran normally on an Android 15 emulator; the current build hasn't been run on Android 15 or older yet.
 - **The system callback is only held while someone listens.** It's registered when the first JavaScript listener subscribes and unregistered when the last one leaves or the module is destroyed.
 - **Read-only.** The module can't change AAPM. The permission it uses only allows querying.
 

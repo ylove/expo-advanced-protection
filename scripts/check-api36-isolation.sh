@@ -3,12 +3,11 @@
 # and R8's API outlines may reference Android 16's android.security.advancedprotection classes.
 #
 # R8 also adds a copy (an "API stub") of a framework interface that a program class implements,
-# such as AdvancedProtectionManager$Callback, so that class still verifies on older Android. The
-# stub is marked synthetic, and its only code is a static initializer that throws
-# NoClassDefFoundError: used on older Android, it fails exactly as the missing framework class
-# would. Android 16+ always loads the framework's own class first (class loading asks the boot
-# class path before the app). So a class *in* the framework package is accepted only if it has
-# exactly that shape.
+# such as AdvancedProtectionManager$Callback, so that class can load and verify on older Android.
+# The stub is marked synthetic and has no members; its only code is a static initializer that
+# throws NoClassDefFoundError if anything ever initializes it. Android 16+ always loads the
+# framework's own class first (class loading asks the boot class path before the app). So a class
+# *in* the framework package is accepted only if it has exactly that shape.
 #
 # Any other class that does would load those references on Android 7 to 15. The module's design
 # keeps them in one class that older Android never loads; this checks that the build kept it so.
@@ -48,10 +47,10 @@ for dex in "$work"/classes*.dex; do
     /^  Class descriptor  : / { cls = $4; gsub(/\x27/, "", cls); synthetic[cls] = 0; other[cls] = 0 }
     /^  Access flags      : / { if (cls != "" && $0 ~ /SYNTHETIC/) synthetic[cls] = 1 }
     /Landroid\/security\/advancedprotection\// { if (cls != "") refs[cls] = 1 }
-    # An instruction line: "<addr>: <hex> |<pc>: <instruction>".
-    /\|[0-9a-f][0-9a-f][0-9a-f][0-9a-f]: / {
+    # An instruction line: "<addr>: <hex> |<pc>: <instruction>" (pc is 4 or more hex digits).
+    /\|[0-9a-f]+: / {
       if (cls == "") next
-      insn = $0; sub(/^.*\|[0-9a-f][0-9a-f][0-9a-f][0-9a-f]: /, "", insn)
+      insn = $0; sub(/^.*\|[0-9a-f]+: /, "", insn)
       if (insn ~ /^new-instance v[0-9]+, Ljava\/lang\/NoClassDefFoundError; /) next
       if (insn ~ /^invoke-direct \{v[0-9]+\}, Ljava\/lang\/NoClassDefFoundError;\.<init>:\(\)V /) next
       if (insn ~ /^throw v[0-9]+$/) next
@@ -90,8 +89,7 @@ adapter='dev.yitzjordan.advancedprotection.PlatformProtectionService'
 LC_ALL=C awk -F '\t' -v adapter="$adapter" '
   {
     framework = (index($2, "android.security.advancedprotection.") == 1)
-    ok = ($2 == adapter || index($2, adapter "$") == 1 || index($2, "$$ExternalSyntheticApiModelOutline") > 0 \
-      || (framework && $3 == 1))
+    ok = ($2 == adapter || index($2, adapter "$") == 1 || (framework && $3 == 1))
     note = (framework ? (($3 == 1) ? " [R8 API stub: throws NoClassDefFoundError]" : " [framework class that is NOT an R8 API stub]") : "")
     printf "%s  %s (in the APK: %s)%s\n", (ok ? "ok  " : "FAIL"), $2, $1, note
     if (!ok) bad++
