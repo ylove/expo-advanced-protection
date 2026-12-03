@@ -44,6 +44,13 @@ test("apps' release builds get the R8 rules that keep Android 16 classes isolate
   ]);
 });
 
+test('the Android library carries the same version as the npm package', () => {
+  const { version } = JSON.parse(fs.readFileSync(path.join(packageDir, 'package.json'), 'utf8'));
+  const gradle = fs.readFileSync(path.join(packageDir, 'android', 'build.gradle'), 'utf8');
+  expect([...gradle.matchAll(/^version = '([^']+)'$/gm)].map((m) => m[1])).toEqual([version]);
+  expect([...gradle.matchAll(/^\s*versionName "([^"]+)"$/gm)].map((m) => m[1])).toEqual([version]);
+});
+
 test('Expo resolves the config plugin from the installed package, and it adds the permission', async () => {
   const config = withStaticPlugin(
     { name: 'consumer', slug: 'consumer' },
