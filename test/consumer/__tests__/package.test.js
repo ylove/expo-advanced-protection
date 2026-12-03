@@ -24,11 +24,24 @@ test('the tarball has everything an app loads, and no tests', () => {
     'build/index.d.ts',
     'expo-module.config.json',
     'android/build.gradle',
+    'android/consumer-rules.pro',
     'ios/YloveAdvancedProtection.podspec',
   ]) {
     expect(files).toContain(required);
   }
   expect(files.filter((file) => file.includes('__tests__'))).toEqual([]);
+});
+
+test("apps' release builds get the R8 rules that keep Android 16 classes isolated", () => {
+  const gradle = fs.readFileSync(path.join(packageDir, 'android', 'build.gradle'), 'utf8');
+  const named = [...gradle.matchAll(/^\s*consumerProguardFiles\s+'([^']+)'/gm)].map((m) => m[1]);
+  expect(named).toEqual(['consumer-rules.pro']);
+  const rules = fs.readFileSync(path.join(packageDir, 'android', named[0]), 'utf8');
+  const keeps = rules.split('\n').filter((line) => line.startsWith('-keep'));
+  expect(keeps).toEqual([
+    '-keep,allowobfuscation class dev.yitzjordan.advancedprotection.PlatformProtectionService { *; }',
+    '-keep,allowobfuscation class dev.yitzjordan.advancedprotection.PlatformProtectionService$* { *; }',
+  ]);
 });
 
 test('Expo resolves the config plugin from the installed package, and it adds the permission', async () => {
