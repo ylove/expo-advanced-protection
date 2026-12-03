@@ -1,6 +1,6 @@
 {
   "name": "@ylove/expo-advanced-protection",
-  "version": "0.1.0-rc.2",
+  "version": "1.0.0",
   "description": "Android Advanced Protection Mode for Expo and React Native: know when it's on, and react live when it changes.",
   "main": "build/index.js",
   "types": "build/index.d.ts",

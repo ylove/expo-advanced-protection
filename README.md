@@ -10,7 +10,7 @@ Know whether the user turned on **Android Advanced Protection Mode**, and react 
 const { enabled } = useAdvancedProtection();
 ```
 
-> **Status: release candidate (`0.1.0-rc.2`), not on npm yet.** It carries the fixes from a security test of the first release candidate (see the [changelog](CHANGELOG.md)), ahead of the first npm release. Until then, install the tarball from the [GitHub pre-release](https://github.com/ylove/expo-advanced-protection/releases) (see [Install](#install)).
+> **Status: `1.0.0`, not on npm yet.** Install it from the [GitHub release](https://github.com/ylove/expo-advanced-protection/releases/tag/v1.0.0) for now (see [Install](#install)). It went through two release candidates and a security test first: see the [changelog](CHANGELOG.md).
 >
 > **Community package, not an official Expo module.** It is not affiliated with or endorsed by Expo or Google. If Expo ships an official module for Advanced Protection, this package will be deprecated in its favour, with a migration note here and on npm. Its scoped name and its own native names (`YloveAdvancedProtection`) let both be installed side by side while you migrate.
 
@@ -26,18 +26,25 @@ On Android 17, Google added a way to **pause Advanced Protection for three hours
 
 > Requires a **development build** (`npx expo run:android`, or EAS Build). Expo Go doesn't include this module's native code; there it reports `reason: "native_module_unavailable"` on Android (and `unsupported_platform` on iOS, like every iOS build).
 
-Once it's on npm:
+Install the release's tarball straight from GitHub:
+
+```sh
+npm install https://github.com/ylove/expo-advanced-protection/releases/download/v1.0.0/ylove-expo-advanced-protection-1.0.0.tgz
+```
+
+npm records the tarball's hash in your lockfile, so later installs fail if the file ever differs. The release itself is immutable: its files and tag can't be changed after publishing. To check the file before you install it, download it and ask GitHub (with the [GitHub CLI](https://cli.github.com/)), or compare its SHA-256 with the one in the release notes:
+
+```sh
+curl -fLO https://github.com/ylove/expo-advanced-protection/releases/download/v1.0.0/ylove-expo-advanced-protection-1.0.0.tgz
+gh release verify-asset v1.0.0 ylove-expo-advanced-protection-1.0.0.tgz -R ylove/expo-advanced-protection
+shasum -a 256 ylove-expo-advanced-protection-1.0.0.tgz   # must match the release notes
+npm install ./ylove-expo-advanced-protection-1.0.0.tgz
+```
+
+Once it's on npm, this will be enough:
 
 ```sh
 npx expo install @ylove/expo-advanced-protection
-```
-
-Until then, install the release candidate's tarball from the [pre-release](https://github.com/ylove/expo-advanced-protection/releases), after checking it against the SHA-256 in the release notes:
-
-```sh
-curl -fLO https://github.com/ylove/expo-advanced-protection/releases/download/v0.1.0-rc.2/ylove-expo-advanced-protection-0.1.0-rc.2.tgz
-shasum -a 256 ylove-expo-advanced-protection-0.1.0-rc.2.tgz   # must match the release notes
-npm install ./ylove-expo-advanced-protection-0.1.0-rc.2.tgz
 ```
 
 Then add the config plugin in `app.json` (`npx expo install` may already have added it; keep a single entry):
