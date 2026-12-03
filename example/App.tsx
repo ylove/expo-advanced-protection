@@ -105,6 +105,10 @@ export default function App() {
         ? { label: 'ADVANCED PROTECTION: ON', color: COLORS.on, text: COLORS.onText }
         : { label: 'ADVANCED PROTECTION: OFF / PAUSED', color: COLORS.off, text: COLORS.offText };
 
+  // Between switching enforcement on and the effect above starting the lock, say "Locking…" rather
+  // than the "off" text for one frame.
+  const shownLockState: LockState = wantCaptureLock && lockState === 'off' ? 'pending' : lockState;
+
   const captureRow: Record<LockState, string> = {
     off: shownEnabled ? 'Would lock (enforcement is off below)' : 'Allowed',
     pending: 'Locking…',
@@ -152,8 +156,8 @@ export default function App() {
         <View style={styles.card}>
           <Row
             label="Sensitive screen capture"
-            value={captureRow[lockState]}
-            highlight={lockState === 'locked'}
+            value={captureRow[shownLockState]}
+            highlight={shownLockState === 'locked'}
           />
           <Row
             label="Auth policy"
