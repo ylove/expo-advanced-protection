@@ -84,6 +84,8 @@ export default function App() {
     return () => subscription.remove();
   }, []);
 
+  // Demo only: CI's emulator test and the README's logcat steps read these lines. A real app
+  // shouldn't log this value: it marks a user who believes they're a target (see THREAT_MODEL.md).
   useEffect(() => {
     const { refresh: _refresh, ...status } = protection;
     console.log(`[AdvancedProtection] status ${JSON.stringify(status)}`);

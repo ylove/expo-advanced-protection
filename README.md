@@ -100,11 +100,27 @@ export function AccountScreen() {
 }
 ```
 
-Three rules (details in [THREAT_MODEL.md](THREAT_MODEL.md)):
+Five rules (details in [THREAT_MODEL.md](THREAT_MODEL.md)):
 
 1. **Only add protections when `enabled` is true. Never remove a default because it's false.** `false` also means "couldn't tell" (old Android, iOS, missing permission, Expo Go).
 2. **It isn't attestation.** On a rooted or compromised device, the answer can be faked. For "is this device and app genuine?", use [Play Integrity](https://developer.android.com/google/play/integrity) and check the verdict on your server.
 3. **Enforce server-side rules on the server.** If sign-in policy depends on it, have the app send it as a hint, and decide on the server what you trust.
+4. **Decide what "off" should undo.** Following the state live means that whoever turns Advanced Protection off, or pauses it, also switches off what your app added, at that moment. That includes someone holding the unlocked phone. If a protection should outlast that, keep it on once you've seen `enabled: true` (see below).
+5. **Treat the value as sensitive.** "Advanced Protection is on" marks someone who believes they're a target. Keep it out of analytics, crash reports and logs. If your server needs it (rule 3), keep it only as long as the decision needs.
+
+For rule 4, a protection that stays on from the first time Advanced Protection is seen until the component unmounts (for example, for the rest of a signed-in session):
+
+```tsx
+import { useAdvancedProtection } from '@ylove/expo-advanced-protection';
+import { useState } from 'react';
+
+function useSeenAdvancedProtection(): boolean {
+  const { enabled } = useAdvancedProtection();
+  const [seen, setSeen] = useState(enabled);
+  if (enabled && !seen) setSeen(true); // React renders again at once with the new value
+  return seen || enabled;
+}
+```
 
 ## API
 
@@ -166,7 +182,7 @@ Built and tested with **Expo SDK 58** (React Native 0.88), the only SDK CI tests
 
 ## Why live callbacks matter on Android 17
 
-From December 2026, Android 17 lets users **pause** Advanced Protection for three hours; it then turns back on automatically. If Android reports the pause as "off" (expected; see below), an app that checks once at startup gets this wrong both ways. Started before a pause, it stays hardened through the pause (harmless). Started during a pause, it never notices protection coming back (not harmless).
+From December 2026, Android 17 lets users **pause** Advanced Protection for three hours; it then turns back on automatically. If Android reports the pause as "off" (expected; see below), an app that checks once at startup gets this wrong both ways. Started before a pause, it stays hardened through the pause (harmless, and sometimes what you want: see rule 4 above). Started during a pause, it never notices protection coming back (not harmless).
 
 `useAdvancedProtection()` and `addListener()` follow Android's change callback, and the hook also re-checks whenever the app returns to the foreground.
 
