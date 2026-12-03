@@ -1,0 +1,38 @@
+{
+  "expo": {
+    "name": "Advanced Protection",
+    "slug": "expo-advanced-protection-example",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "dev.yitzjordan.advancedprotection.example"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "dev.yitzjordan.advancedprotection.example"
+    },
+    "backgroundColor": "#0B0F14",
+    "experiments": {
+      "autolinkingModuleResolution": true
+    },
+    "plugins": [
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "compileSdkVersion": 37
+          }
+        }
+      ],
+      "../app.plugin.js"
+    ]
+  }
+}
